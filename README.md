@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <em>Type-safe path and query parameters, checked navigation, and URL-synced forms for Angular Router.</em>
+  <em>Type-safe URL parameters and navigation for Angular Router. Read parameters as signals and bind Reactive or Signal Forms to query parameters.</em>
 </p>
 
 Declare a route's path and query parameters once with codecs:
@@ -32,7 +32,7 @@ export const { AppRouter, provideAppRouter } = defineAppRouter(RouteNames, {
     },
   ],
 });
-```
+``` 
 
 Read those typed parameters in the feature page and bind a form directly to the query:
 
@@ -75,8 +75,6 @@ export class StudioPage {
 }
 ```
 
-Open `/studios/7?search=oak&minRating=4`: the form displays `oak` and `4`, `path.studioId` is the number `7`, and `query` is `{ search: 'oak', minRating: 4 }` with `minRating` already parsed as a number. Typing in the search box waits 300 ms, updates the URL without adding a history entry, and reloads `httpResource`. Navigating to `/studios/abc` never matches `STUDIO` because `numberCodec()` rejects `abc`, and building a link with a string `studioId` fails to compile.
-
 ---
 
 ## Why the URL is king
@@ -100,8 +98,6 @@ Plain Angular Router makes this painful because it treats the URL as untyped tex
 Open **[TasteTrack](https://tsopeh.github.io/ngx-urlik)** to try `ngx-urlik` in the browser, or run `npm ci && npm start` locally. The demo app includes its own inspector panel—built solely on `ngx-urlik`'s public APIs (`params()`, `escapeHatch.events`, and `diagnostics`)—so you can trigger common use cases and watch active routes, decoded parameters, reference stability, debounced form writes, guard declines, and codec warnings in real time. See [TasteTrack demo](#tastetrack-demo) for what each page demonstrates.
 
 ## Install
-
-Requires Angular `22.2.6` or a later `22.x` release. `@angular/forms` is optional unless you import `ngx-urlik/forms`.
 
 ```sh
 npm install ngx-urlik
@@ -562,7 +558,6 @@ type StudioQuery = QueryParamsOf<Routes['STUDIO']>; // { search: string; minRati
 
 | Limitation                                                          | Alternative                                                              |
 | ------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Angular versions outside `^22.2.6`                                  | Use Angular 22.2.6 or a later 22.x release                               |
 | Named routes on or under redirects, wildcards, matchers, or outlets | Use plain primary-outlet paths for named route chains                    |
 | Splitting typed route arrays across files                           | Declare routes inline in one `defineAppRouter()` call                    |
 | Named routes inside `loadChildren`                                  | Inline route definitions; lazy-load with `loadComponent`                 |
