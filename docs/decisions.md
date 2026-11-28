@@ -203,7 +203,7 @@ with any `paramsInheritanceStrategy`.
 
 **Cost:** you can still inject Angular's `Router`, and calls through it skip the types. We
 discourage that instead of blocking it. The README gives an
-[ESLint config](../README.md#flag-direct-router-use) that warns on `Router` and `ActivatedRoute`
+[ESLint config](../README.md#working-with-angular-router-and-the-escape-hatch) that warns on `Router` and `ActivatedRoute`
 imports. Nothing enforces it at runtime.
 
 ## Check route literals in one walk, so big apps type-check fast
@@ -408,7 +408,7 @@ A read expects the route to be showing, and `params()` throws when it isn't. A p
 knows it's showing, and an optional read would only make it handle a `null` that never comes. Asking
 is the optional step. A page on several routes reads through the node `ifActive()` returned, as in
 `EPISODE.ifActive()?.params()`. The read always goes to the route it checked. In a template, `@if
-(EPISODE.ifActive(); as episode)` does the same.
+(EPISODE.ifActive(); as episodeRoute)` does the same.
 
 Query parameters that several routes share live on a parent route. The parent is active while any
 child shows, so `BROWSE.params()` and `BROWSE.patchQuery()` work on every catalog and detail page.
