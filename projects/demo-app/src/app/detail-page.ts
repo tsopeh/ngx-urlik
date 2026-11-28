@@ -1,4 +1,4 @@
-import { DatePipe, DOCUMENT, ViewportScroller } from '@angular/common';
+import { DatePipe, DOCUMENT } from '@angular/common';
 import {
   afterNextRender,
   Component,
@@ -168,7 +168,6 @@ function localDate(date: Date): string {
 export class DetailPage {
   private readonly routes = inject(AppRouter).routes;
   private readonly escapeHatch = inject(AppRouter).escapeHatch;
-  private readonly viewportScroller = inject(ViewportScroller);
   private readonly backendApi = inject(BackendApi);
   private readonly preferences = inject(Preferences);
   protected readonly links = inject(CatalogLinks);
@@ -330,7 +329,16 @@ export class DetailPage {
     const scrollOnce = effect(() => {
       if (this.item()) {
         stop();
-        afterNextRender(() => this.viewportScroller.scrollToAnchor(section), { injector });
+        afterNextRender(
+          () => {
+            const target = document.getElementById(section);
+            if (target) {
+              target.scrollIntoView({ block: 'start' });
+              target.focus({ preventScroll: true });
+            }
+          },
+          { injector },
+        );
       }
     });
   }

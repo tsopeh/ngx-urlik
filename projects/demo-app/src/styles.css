@@ -23,6 +23,7 @@
   --cover-rose: linear-gradient(145deg, #682846, #c76687);
   --shadow-card: 0 1rem 2rem rgb(69 42 54 / 12%);
   --focus-ring: #b64d78;
+  --inspector-stage: #131018;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -51,6 +52,7 @@
     --cover-rose: linear-gradient(145deg, #682846, #ad5674);
     --shadow-card: 0 1rem 2rem rgb(0 0 0 / 30%);
     --focus-ring: #f093b8;
+    --inspector-stage: #080d16;
   }
   /* A dark page needs a cooler, bluer inspector to stand apart from it. */
   :root:not([data-theme]) app-inspector {
@@ -86,6 +88,7 @@
   --cover-rose: linear-gradient(145deg, #682846, #ad5674);
   --shadow-card: 0 1rem 2rem rgb(0 0 0 / 30%);
   --focus-ring: #f093b8;
+  --inspector-stage: #080d16;
 }
 :root[data-theme='dark'] app-inspector {
   --inspector-bg: #0f1724;
@@ -147,14 +150,47 @@ app-inspector {
     transform: scale(1);
   }
 }
+.inspector-drawer-enter {
+  animation: inspector-drawer-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.inspector-drawer-leave {
+  animation: inspector-drawer-out 240ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+.inspector-opener-enter {
+  animation: inspector-opener-in 220ms ease-out both;
+}
+@keyframes inspector-drawer-in {
+  from {
+    transform: var(--drawer-hidden, translateX(100%));
+  }
+  to {
+    transform: translate(0);
+  }
+}
+@keyframes inspector-drawer-out {
+  from {
+    transform: translate(0);
+  }
+  to {
+    transform: var(--drawer-hidden, translateX(100%));
+  }
+}
+@keyframes inspector-opener-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
 
 * {
   box-sizing: border-box;
 }
 html {
   scroll-behavior: smooth;
-  /* Reserve the scrollbar's space so short pages don't shift sideways. */
-  scrollbar-gutter: stable;
   background: var(--surface-page);
 }
 body {

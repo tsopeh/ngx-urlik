@@ -1,5 +1,8 @@
+import { DOCUMENT } from '@angular/common';
 import { Component, inject } from '@angular/core';
-import { RouterLink, RouterOutlet } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink, RouterOutlet, Scroll } from '@angular/router';
+import { filter } from 'rxjs';
 import { AppRouter } from './app-router';
 import { Inspector } from './inspector/inspector';
 import { type LibraryStatus, TasteTrackRepository } from './backend';
@@ -9,55 +12,57 @@ import { type ThemePreference, ThemeService } from './theme';
 @Component({
   imports: [Inspector, RouterLink, RouterOutlet],
   template: `
-    <div class="app-frame">
-      <aside class="sidebar">
-        <a class="brand" [routerLink]="navigation[0].url">
-          <span class="brand-mark" aria-hidden="true">T</span>
-          <span><strong>TasteTrack</strong><small>Movies, shows, and you</small></span>
-        </a>
-        <nav aria-label="Primary navigation">
-          @for (item of navigation; track item.label) {
-            <a
-              [routerLink]="item.url"
-              [class.active]="item.route.ifActive()"
-              [attr.aria-current]="item.route.ifActive() ? 'page' : null"
-              >{{ item.icon }} <span>{{ item.label }}</span></a
-            >
-            @if (item.route === routes.LIBRARY) {
-              @for (shortcut of libraryShortcuts; track shortcut.label) {
-                <a
-                  class="shortcut"
-                  [routerLink]="shortcut.url"
-                  [class.active]="routes.LIBRARY.ifActive(shortcut.values)"
-                  [attr.aria-current]="routes.LIBRARY.ifActive(shortcut.values) ? 'page' : null"
-                  >{{ shortcut.label }}</a
-                >
+    <div class="workspace">
+      <div class="app-frame">
+        <aside class="sidebar">
+          <a class="brand" [routerLink]="navigation[0].url">
+            <span class="brand-mark" aria-hidden="true">T</span>
+            <span><strong>TasteTrack</strong><small>Movies, shows, and you</small></span>
+          </a>
+          <nav aria-label="Primary navigation">
+            @for (item of navigation; track item.label) {
+              <a
+                [routerLink]="item.url"
+                [class.active]="item.route.ifActive()"
+                [attr.aria-current]="item.route.ifActive() ? 'page' : null"
+                >{{ item.icon }} <span>{{ item.label }}</span></a
+              >
+              @if (item.route === routes.LIBRARY) {
+                @for (shortcut of libraryShortcuts; track shortcut.label) {
+                  <a
+                    class="shortcut"
+                    [routerLink]="shortcut.url"
+                    [class.active]="routes.LIBRARY.ifActive(shortcut.values)"
+                    [attr.aria-current]="routes.LIBRARY.ifActive(shortcut.values) ? 'page' : null"
+                    >{{ shortcut.label }}</a
+                  >
+                }
               }
             }
+          </nav>
+          <fieldset class="theme-switcher">
+            <legend>Appearance</legend>
+            @for (choice of themes; track choice) {
+              <button
+                type="button"
+                [class.selected]="theme.preference() === choice"
+                (click)="theme.select(choice)"
+              >
+                {{ choice }}
+              </button>
+            }
+          </fieldset>
+        </aside>
+        <main id="main-content">
+          @if (repository.error(); as error) {
+            <p class="panel" role="alert">{{ error }}</p>
           }
-        </nav>
-        <fieldset class="theme-switcher">
-          <legend>Appearance</legend>
-          @for (choice of themes; track choice) {
-            <button
-              type="button"
-              [class.selected]="theme.preference() === choice"
-              (click)="theme.select(choice)"
-            >
-              {{ choice }}
-            </button>
+          <!-- A journal that never opened has nothing to show, so pages would wait forever. -->
+          @if (!repository.failedToOpen()) {
+            <router-outlet />
           }
-        </fieldset>
-      </aside>
-      <main id="main-content">
-        @if (repository.error(); as error) {
-          <p class="panel" role="alert">{{ error }}</p>
-        }
-        <!-- A journal that never opened has nothing to show, so pages would wait forever. -->
-        @if (!repository.failedToOpen()) {
-          <router-outlet />
-        }
-      </main>
+        </main>
+      </div>
       <app-inspector />
     </div>
   `,
@@ -66,30 +71,68 @@ import { type ThemePreference, ThemeService } from './theme';
       display: block;
       min-height: 100vh;
     }
+    .workspace {
+      --stage-gap: 0px;
+      --drawer-space: 0px;
+      height: 100vh;
+      overflow: hidden;
+      padding: var(--stage-gap) calc(var(--stage-gap) + var(--drawer-space)) var(--stage-gap)
+        var(--stage-gap);
+      background: var(--surface-page);
+      transition:
+        padding 320ms cubic-bezier(0.22, 1, 0.36, 1),
+        background-color 320ms ease;
+    }
     .app-frame {
       display: grid;
       grid-template-columns: 16rem minmax(0, 1fr);
-      min-height: 100vh;
-    }
-    main {
-      container-type: inline-size;
-    }
-    /* On wide screens, the open inspector is a column beside the page. */
-    @media (min-width: 1200px) {
-      .app-frame:has(app-inspector.open) {
-        grid-template-columns: 16rem minmax(0, 1fr) 24rem;
-      }
+      height: 100%;
+      overflow: hidden;
+      background: var(--surface-page);
+      border-radius: 0;
+      box-shadow: 0 0 0 1px transparent;
+      transform-origin: center;
+      transition:
+        transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+        border-radius 320ms cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 320ms ease;
     }
     .sidebar {
-      position: sticky;
-      top: 0;
-      height: 100vh;
+      height: 100%;
+      overflow-y: auto;
       padding: 1.5rem 1rem;
       border-right: 1px solid var(--border-subtle);
       background: var(--surface-sidebar);
       display: flex;
       flex-direction: column;
       gap: 2rem;
+    }
+    main {
+      height: 100%;
+      overflow-y: auto;
+      scroll-behavior: smooth;
+      scrollbar-gutter: stable;
+      container-type: inline-size;
+    }
+    /* When the inspector opens above phone widths, inset and subtly scale the app frame. */
+    @media (min-width: 761px) {
+      .workspace:has(app-inspector.open) {
+        --stage-gap: 1.75rem;
+        background: var(--inspector-stage);
+      }
+      .workspace:has(app-inspector.open) .app-frame {
+        border-radius: 1.25rem;
+        transform: scale(0.985);
+        box-shadow:
+          0 0 0 1px rgb(255 255 255 / 12%),
+          0 1.5rem 3.5rem rgb(0 0 0 / 48%);
+      }
+    }
+    /* On wide screens, reserve room for the right drawer so it pushes the app frame left. */
+    @media (min-width: 1200px) {
+      .workspace:has(app-inspector.open) {
+        --drawer-space: 24rem;
+      }
     }
     .brand {
       display: flex;
@@ -167,9 +210,21 @@ import { type ThemePreference, ThemeService } from './theme';
       border-color: var(--accent-primary);
     }
     @media (max-width: 760px) {
+      .workspace {
+        height: auto;
+        min-height: 100vh;
+        overflow: visible;
+      }
       .app-frame {
+        height: auto;
+        min-height: 100vh;
+        overflow: visible;
         grid-template-columns: 1fr;
         padding-bottom: 4.5rem;
+      }
+      main {
+        height: auto;
+        overflow: visible;
       }
       .sidebar {
         position: fixed;
@@ -205,10 +260,28 @@ import { type ThemePreference, ThemeService } from './theme';
   `,
 })
 export class Shell {
+  private readonly document = inject(DOCUMENT);
+  private readonly appRouter = inject(AppRouter);
   protected readonly repository = inject(TasteTrackRepository);
-  protected readonly routes = inject(AppRouter).routes;
+  protected readonly routes = this.appRouter.routes;
   protected readonly theme = inject(ThemeService);
   protected readonly themes: readonly ThemePreference[] = ['system', 'light', 'dark'];
+
+  constructor() {
+    // Desktop pages scroll inside <main>, so scroll fragment anchors via scrollIntoView().
+    this.appRouter.escapeHatch.events
+      .pipe(
+        filter((event): event is Scroll => event instanceof Scroll && Boolean(event.anchor)),
+        takeUntilDestroyed(),
+      )
+      .subscribe((event) => {
+        const target = this.document.getElementById(event.anchor!);
+        if (target) {
+          target.scrollIntoView({ block: 'start' });
+          target.focus({ preventScroll: true });
+        }
+      });
+  }
   // Each shortcut is active only while the status filter is exactly its status. The other
   // Library filters, like the search, don't count.
   protected readonly libraryShortcuts = (['saved', 'in-progress', 'completed'] as const).map(

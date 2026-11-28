@@ -722,8 +722,16 @@ test.describe('inspector', () => {
 
   test("logs a warning for a value the codec can't read", async ({ page }) => {
     await page.goto('/movies');
-    await inspectorOf(page).getByRole('button', { name: 'Open /library?minRating=abc' }).click();
+    await inspectorOf(page)
+      .getByRole('tab', { name: /Use cases/ })
+      .click();
+    await inspectorOf(page)
+      .getByRole('button', { name: /Broken query parameter fallback/ })
+      .click();
     await expect(page).toHaveURL(/\/library\?minRating=abc$/);
+    await inspectorOf(page)
+      .getByRole('tab', { name: /Params/ })
+      .click();
     await expect(paramRow(page, 'minRating')).toContainText('nullfrom ?minRating=abc');
     await expect(
       inspectorOf(page)
@@ -754,17 +762,22 @@ test.describe('inspector', () => {
     expect(buttonBox.x + buttonBox.width).toBeLessThanOrEqual(inspectorBox.x);
   });
 
-  test('shows a first-visit hint until it is dismissed', async ({ page }) => {
+  test('runs use cases from the inspector and shows their events live', async ({ page }) => {
     await page.goto('/movies');
-    const hint = inspectorOf(page).getByText('Change a filter or open a title');
-    await expect(hint).toBeVisible();
-    await inspectorOf(page).getByRole('button', { name: 'Got it' }).click();
-    await expect(hint).toHaveCount(0);
-    await page.reload();
+    const inspector = inspectorOf(page);
+    await inspector.getByRole('tab', { name: /Use cases/ }).click();
+
+    await inspector.getByRole('button', { name: /Signal Form & list codecs/ }).click();
+    await expect(page).toHaveURL(
+      /\/library\?media=movie(?:%2C|,)show&statuses=completed&replayCount=countless&sort=rating(?:%3A|:)desc$/,
+    );
     await expect(
-      inspectorOf(page).getByRole('heading', { name: 'ngx-urlik inspector' }),
-    ).toBeVisible();
-    await expect(hint).toHaveCount(0);
+      inspector.getByRole('listitem').filter({ hasText: 'Signal Form & list codecs' }),
+    ).toHaveCount(1);
+
+    await inspector.getByRole('button', { name: /Unmatched path segment/ }).click();
+    await expect(page).toHaveURL(/\/tv\/brambleworth-manor\/s\/two$/);
+    await expect(inspector.getByText('No named route matches this URL.')).toBeVisible();
   });
 
   test('hides, remembers that after a reload, and counts new events', async ({ page }) => {

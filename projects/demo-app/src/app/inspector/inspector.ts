@@ -1,4 +1,4 @@
-import { DatePipe, Location } from '@angular/common';
+import { Location } from '@angular/common';
 import {
   Component,
   computed,
@@ -12,9 +12,11 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { AppRouter } from '../app-router';
-import { backendSpeeds, DemoLab } from '../demo-lab';
 import { describe, EventLog } from './event-log';
+import { InspectorEventsPanel } from './events-panel';
 import { ReplayAnimation } from './replay-animation';
+import { createInspectorUseCases, type InspectorUseCase } from './use-cases';
+import { InspectorUseCasesPanel } from './use-cases-panel';
 
 /** The part of a typed route the inspector reads. Every route in `AppRouter.routes` has it. */
 interface InspectedRoute {
@@ -31,10 +33,11 @@ interface ParamRow {
   readonly changed: boolean;
 }
 
-const openKey = 'taste-track:inspector';
-const hintKey = 'taste-track:inspector-hint';
+type InspectorTab = 'params' | 'use-cases';
 
-// Wide screens show the inspector beside the page, so it starts open there.
+const openKey = 'taste-track:inspector';
+
+// Starts open on first visit; remembers once the visitor hides or opens it.
 function readOpen(): boolean {
   try {
     const stored = localStorage.getItem(openKey);
@@ -42,9 +45,9 @@ function readOpen(): boolean {
       return stored === 'open';
     }
   } catch {
-    // Storage is blocked, so the inspector starts open on wide screens.
+    // Storage is blocked, so start open.
   }
-  return matchMedia('(min-width: 1200px)').matches;
+  return true;
 }
 
 function writeOpen(open: boolean): void {
@@ -55,153 +58,135 @@ function writeOpen(open: boolean): void {
   }
 }
 
-// The hint shows until the visitor dismisses it. With storage blocked, it shows on every visit.
-function readHintDismissed(): boolean {
-  try {
-    return localStorage.getItem(hintKey) === 'dismissed';
-  } catch {
-    return false;
-  }
-}
-
-function writeHintDismissed(): void {
-  try {
-    localStorage.setItem(hintKey, 'dismissed');
-  } catch {
-    // Not remembered.
-  }
-}
-
 /**
- * Shows what ngx-urlik reads from the URL and what the app does with it: the active routes, the
- * parameters `params()` returns, and a log of navigations, form edits and writes, backend
- * answers, and warnings.
+ * Demo-only tool built on ngx-urlik's public APIs: active routes, decoded `params()` values and
+ * reference changes, one-click use cases, and a live event log.
  */
 @Component({
   selector: 'app-inspector',
-  imports: [DatePipe, ReplayAnimation],
+  imports: [InspectorEventsPanel, InspectorUseCasesPanel, ReplayAnimation],
   host: { '[class.open]': 'open()' },
   template: `
     @if (open()) {
-      <aside class="panel-body" aria-labelledby="inspector-title">
-        <header class="title-bar">
-          <div>
+      <aside
+        class="panel-body"
+        aria-labelledby="inspector-title"
+        animate.enter="inspector-drawer-enter"
+        animate.leave="inspector-drawer-leave"
+      >
+        <div class="top">
+          <header class="title-bar">
             <h2 id="inspector-title">
               <span class="live" aria-hidden="true" [appReplayAnimation]="log.added()"></span>
               <span class="library">ngx-urlik</span> inspector
+              <span class="demo-pill">demo</span>
             </h2>
-            <p class="lede">What the library reads from this URL, and what the app does with it.</p>
-          </div>
-          <button type="button" class="small" (click)="setOpen(false)">Hide</button>
-        </header>
-
-        @if (showHint()) {
-          <div class="hint">
-            <p>
-              Change a filter or open a title, then watch the URL, the parameters, and the events
-              below change with it.
-            </p>
-            <button type="button" class="small" (click)="dismissHint()">Got it</button>
-          </div>
-        }
-
-        <section>
-          <h3>URL</h3>
-          <code class="url">{{ url() }}</code>
-          <a [href]="externalUrl()" target="_blank" rel="noopener">Open this URL in a new tab</a>
-        </section>
-
-        <section>
-          <h3>Active routes</h3>
-          @if (activeNames().length) {
-            <p class="routes">
-              @for (name of activeNames(); track $index; let last = $last) {
-                <code [class.deepest]="last">{{ name }}</code>
-                @if (!last) {
-                  <span aria-hidden="true">›</span>
-                }
-              }
-            </p>
-          } @else {
-            <p class="muted">No named route matches this URL.</p>
-          }
-        </section>
-
-        @if (deepestName(); as name) {
-          <section>
-            <h3>
-              <code>{{ name }}.params()</code>
-            </h3>
-            <dl class="params">
-              @for (row of rows(); track row.name) {
-                <div [class.changed]="row.changed">
-                  <dt>{{ row.name }}</dt>
-                  <dd>
-                    <code>{{ row.value }}</code>
-                    <small>{{ row.source }}</small>
-                    @if (row.changed) {
-                      <small class="tag">new value</small>
-                    }
-                  </dd>
-                </div>
-              }
-            </dl>
-            <p class="muted">
-              A value marked “new value” is a new object or value since the last URL. Every other
-              value is the same one as before, so nothing that reads only it runs again.
-            </p>
-          </section>
-        }
-
-        <section class="log">
-          <header>
-            <h3>Events</h3>
-            <button type="button" class="small" (click)="log.clear()">Clear events</button>
+            <button type="button" class="small" (click)="setOpen(false)">Hide</button>
           </header>
-          <ol>
-            @for (event of log.entries(); track event.id) {
-              <li [class]="event.kind">
-                <time>{{ origin + event.at | date: 'HH:mm:ss.SSS' }}</time>
-                <span class="kind"
-                  >{{ event.source }}
-                  @if (event.repeats > 1) {
-                    <small>×{{ event.repeats }}</small>
-                  }
-                </span>
-                <span class="text">{{ event.text }}</span>
-              </li>
-            } @empty {
-              <li class="muted">Nothing yet. Change a filter or open a page.</li>
-            }
-          </ol>
-        </section>
 
-        <section>
-          <h3>Try</h3>
-          <div class="speeds" role="group" aria-label="Backend speed">
-            @for (speed of speeds; track speed.value) {
-              <button
-                type="button"
-                class="small"
-                [class.selected]="lab.backendSpeed() === speed.value"
-                [attr.aria-pressed]="lab.backendSpeed() === speed.value"
-                (click)="lab.backendSpeed.set(speed.value)"
+          <div class="location-card">
+            <div class="url-row">
+              <code class="url">{{ url() }}</code>
+              <a
+                class="open-tab"
+                [href]="externalUrl()"
+                target="_blank"
+                rel="noopener"
+                aria-label="Open this URL in a new tab"
+                title="Open this URL in a new tab"
+                >↗</a
               >
-                {{ speed.label }}
-              </button>
+            </div>
+            @if (activeNames().length) {
+              <p class="routes">
+                @for (name of activeNames(); track $index; let last = $last) {
+                  <code [class.deepest]="last">{{ name }}</code>
+                  @if (!last) {
+                    <span aria-hidden="true">›</span>
+                  }
+                }
+              </p>
+            } @else {
+              <p class="muted">No named route matches this URL.</p>
             }
           </div>
-          <button type="button" class="small" (click)="openUnreadableLink()">
-            Open /library?minRating=abc
-          </button>
-          <p class="muted">
-            The codec can't read <code>abc</code>, so <code>minRating</code> reads as its default,
-            and the log shows the warning.
-          </p>
-        </section>
+
+          <div class="tabs" role="tablist" aria-label="Inspector views">
+            <button
+              type="button"
+              role="tab"
+              [class.active]="tab() === 'params'"
+              [attr.aria-selected]="tab() === 'params'"
+              (click)="tab.set('params')"
+            >
+              Params
+              @if (changedCount() > 0) {
+                <span class="pill">{{ changedCount() }} new</span>
+              }
+            </button>
+            <button
+              type="button"
+              role="tab"
+              [class.active]="tab() === 'use-cases'"
+              [attr.aria-selected]="tab() === 'use-cases'"
+              (click)="tab.set('use-cases')"
+            >
+              Use cases
+              <span class="count">{{ useCases.length }}</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="middle" role="tabpanel">
+          @if (tab() === 'params') {
+            @if (deepestName(); as name) {
+              <section>
+                <h3>
+                  <code>{{ name }}.params()</code>
+                </h3>
+                <dl class="params">
+                  @for (row of rows(); track row.name) {
+                    <div [class.changed]="row.changed">
+                      <dt>{{ row.name }}</dt>
+                      <dd>
+                        <code>{{ row.value }}</code>
+                        <small>{{ row.source }}</small>
+                        @if (row.changed) {
+                          <small class="tag">new value</small>
+                        }
+                      </dd>
+                    </div>
+                  }
+                </dl>
+                <p class="muted">
+                  Rows marked “new value” returned a new reference since the last URL. Every other
+                  row preserves <code>===</code> identity so downstream <code>computed()</code>
+                  signals skip reruns.
+                </p>
+              </section>
+            } @else {
+              <p class="muted">
+                No named route is active on this URL, so <code>params()</code> is unavailable.
+              </p>
+            }
+          } @else {
+            <app-inspector-use-cases
+              [useCases]="useCases"
+              [activeCaseId]="activeCaseId()"
+              (runCase)="runUseCase($event)"
+            />
+          }
+        </div>
+
+        <app-inspector-events />
       </aside>
     } @else {
-      <button type="button" class="opener" (click)="setOpen(true)">
+      <button
+        type="button"
+        class="opener"
+        animate.enter="inspector-opener-enter"
+        (click)="setOpen(true)"
+      >
         <span class="live" aria-hidden="true"></span>
         <span><span class="library">ngx-urlik</span> inspector</span>
         @if (unseen() > 0) {
@@ -213,23 +198,31 @@ function writeHintDismissed(): void {
     }
   `,
   styles: `
-    /* Colors come from the --inspector-* tokens in styles.css, so the panel looks like a tool. */
     :host {
       display: block;
       color: var(--inspector-text);
     }
     .panel-body {
-      position: sticky;
-      top: 0;
-      height: 100vh;
-      overflow-y: auto;
-      padding: 1rem;
+      position: fixed;
+      z-index: 20;
+      inset: 0 0 0 auto;
+      width: min(24rem, 100%);
       border-left: 3px solid var(--inspector-teal);
       background: var(--inspector-bg);
+      box-shadow: -0.75rem 0 2.5rem rgb(0 0 0 / 35%);
       display: grid;
-      align-content: start;
-      gap: 1.25rem;
+      grid-template-rows: auto minmax(0, 1fr) minmax(11rem, 38%);
       font-size: 0.8rem;
+    }
+    .top {
+      display: grid;
+      gap: 0.65rem;
+      padding: 0.85rem 1rem 0.65rem;
+      border-bottom: 1px solid var(--inspector-border);
+    }
+    .middle {
+      overflow-y: auto;
+      padding: 0.85rem 1rem;
     }
     header {
       display: flex;
@@ -237,97 +230,155 @@ function writeHintDismissed(): void {
       align-items: center;
       gap: 0.5rem;
     }
-    .title-bar {
-      align-items: start;
-      padding-bottom: 0.75rem;
-      border-bottom: 1px solid var(--inspector-border);
-    }
     h2,
     h3 {
       margin: 0;
       letter-spacing: 0;
     }
     h2 {
-      font-size: 1rem;
+      font-size: 0.95rem;
       display: flex;
       align-items: center;
-      gap: 0.5rem;
+      gap: 0.45rem;
       color: var(--inspector-text);
     }
-    .library {
+    .library,
+    code {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .library,
+    h3 code,
+    .routes code.deepest {
       color: var(--inspector-teal);
     }
-    .lede {
-      margin: 0.25rem 0 0;
+    .demo-pill,
+    .pill,
+    .count,
+    button.small,
+    .opener,
+    .badge {
+      border-radius: 99rem;
+    }
+    .demo-pill {
+      font-size: 0.65rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 0.1rem 0.4rem;
+      border: 1px solid var(--inspector-border);
       color: var(--inspector-muted);
+    }
+    .location-card {
+      display: grid;
+      gap: 0.4rem;
+      padding: 0.5rem 0.6rem;
+      background: var(--inspector-surface);
+      border: 1px solid var(--inspector-border);
+      border-radius: 0.5rem;
+    }
+    .url-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 0.4rem;
+      align-items: start;
+    }
+    .url {
+      overflow-wrap: anywhere;
+      color: var(--inspector-text);
+      font-size: 0.76rem;
+    }
+    .open-tab {
+      color: var(--inspector-teal);
+      text-decoration: none;
+      line-height: 1.2;
+      padding: 0 0.2rem;
+    }
+    .routes {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.25rem;
+      align-items: center;
+      margin: 0;
+      color: var(--inspector-muted);
+      font-size: 0.74rem;
+    }
+    .routes code.deepest,
+    .params dt,
+    .params .tag,
+    .tabs button,
+    .opener {
+      font-weight: 600;
+    }
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.3rem;
+      padding: 0.2rem;
+      border-radius: 0.5rem;
+      background: var(--inspector-surface);
+    }
+    .tabs button {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 0.35rem;
+      border: 1px solid transparent;
+      border-radius: 0.38rem;
+      padding: 0.35rem 0.5rem;
+      background: none;
+      color: var(--inspector-muted);
+    }
+    .tabs button.active {
+      background: var(--inspector-bg);
+      border-color: var(--inspector-border);
+      color: var(--inspector-text);
+    }
+    .pill,
+    .count {
+      font-size: 0.68rem;
+      padding: 0.05rem 0.38rem;
+    }
+    .pill {
+      background: var(--inspector-mark);
+      color: var(--inspector-amber);
+    }
+    .count {
+      background: var(--inspector-border);
+      color: var(--inspector-text);
     }
     h3 {
       font-size: 0.72rem;
       text-transform: uppercase;
       letter-spacing: 0.08em;
       color: var(--inspector-muted);
-      margin-bottom: 0.4rem;
     }
     h3 code {
       text-transform: none;
       letter-spacing: 0;
-      color: var(--inspector-teal);
+      font-size: 0.8rem;
     }
     section {
       display: grid;
-      gap: 0.4rem;
+      gap: 0.55rem;
+      align-content: start;
     }
     code {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 0.78rem;
+      font-size: 0.76rem;
     }
-    .hint {
-      display: grid;
-      gap: 0.5rem;
-      padding: 0.75rem;
-      border: 1px solid var(--inspector-amber);
-      border-radius: 0.5rem;
-      background: var(--inspector-mark);
-    }
-    .hint p {
-      margin: 0;
-    }
-    .url {
-      overflow-wrap: anywhere;
-      color: var(--inspector-text);
-      background: var(--inspector-surface);
-      border: 1px solid var(--inspector-border);
-      border-radius: 0.5rem;
-      padding: 0.5rem;
-    }
-    a {
-      color: var(--inspector-teal);
-    }
-    .routes {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.3rem;
-      align-items: center;
-      margin: 0;
+    .muted,
+    .params small {
       color: var(--inspector-muted);
-    }
-    .routes code.deepest {
-      color: var(--inspector-teal);
-      font-weight: 700;
     }
     .muted {
       margin: 0;
-      color: var(--inspector-muted);
     }
     .params {
       margin: 0;
       display: grid;
-      gap: 0.35rem;
+      gap: 0.3rem;
     }
     .params div {
       display: grid;
-      grid-template-columns: 6.5rem minmax(0, 1fr);
+      grid-template-columns: 6.2rem minmax(0, 1fr);
       gap: 0.5rem;
       padding: 0.3rem 0.4rem;
       border-radius: 0.4rem;
@@ -335,84 +386,24 @@ function writeHintDismissed(): void {
     .params div.changed {
       background: var(--inspector-mark);
     }
-    .params dt {
-      font-weight: 600;
+    .params dt,
+    .params dd {
       overflow-wrap: anywhere;
     }
     .params dd {
       margin: 0;
       display: grid;
       gap: 0.1rem;
-      overflow-wrap: anywhere;
-    }
-    .params small {
-      color: var(--inspector-muted);
     }
     .params .tag {
       color: var(--inspector-amber);
-      font-weight: 600;
     }
     button.small {
       border: 1px solid var(--inspector-border);
       background: var(--inspector-surface);
       color: var(--inspector-text);
-      border-radius: 99rem;
-      padding: 0.3rem 0.6rem;
-      font-size: 0.75rem;
-      justify-self: start;
-    }
-    button.small.selected {
-      border-color: var(--inspector-teal);
-      color: var(--inspector-teal);
-    }
-    .speeds {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.3rem;
-    }
-    .log ol {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      display: grid;
-      gap: 0.15rem;
-    }
-    .log li {
-      display: grid;
-      grid-template-columns: auto minmax(0, 1fr);
-      gap: 0 0.5rem;
-      padding: 0.35rem 0.4rem;
-      border-left: 3px solid var(--inspector-border);
-      border-radius: 0.25rem;
-      background: var(--inspector-surface);
-      animation: inspector-arrive 1.6s ease-out;
-    }
-    .log li.router {
-      border-left-color: var(--inspector-teal);
-    }
-    .log li.form {
-      border-left-color: var(--inspector-pink);
-    }
-    .log li.warning {
-      border-left-color: var(--inspector-red);
-    }
-    .log li.app {
-      border-left-color: var(--inspector-amber);
-    }
-    .log li.muted {
-      background: none;
-      border-left-color: transparent;
-    }
-    .log time {
-      color: var(--inspector-muted);
-      font-variant-numeric: tabular-nums;
-    }
-    .log .kind {
-      font-weight: 600;
-    }
-    .log .text {
-      grid-column: 1 / -1;
-      overflow-wrap: anywhere;
+      padding: 0.25rem 0.55rem;
+      font-size: 0.73rem;
     }
     .live {
       width: 0.55rem;
@@ -430,45 +421,37 @@ function writeHintDismissed(): void {
       align-items: center;
       gap: 0.5rem;
       border: 1px solid var(--inspector-teal);
-      border-radius: 99rem;
       padding: 0.6rem 1rem;
       background: var(--inspector-bg);
       color: var(--inspector-text);
       box-shadow: var(--shadow-card);
-      font-weight: 600;
+      transition: transform 180ms ease;
+    }
+    .opener:hover {
+      transform: translateY(-2px);
     }
     .badge {
       min-width: 1.4rem;
       padding: 0.1rem 0.4rem;
-      border-radius: 99rem;
       background: var(--inspector-amber);
       color: var(--inspector-bg);
       font-size: 0.75rem;
       text-align: center;
       animation: inspector-pop 0.6s ease-out;
     }
-    /* Between phone and wide screens, the open inspector covers the right side of the page. */
-    @media (max-width: 1199px) {
-      :host(.open) {
-        position: fixed;
-        z-index: 20;
-        top: 0;
-        right: 0;
-        width: min(24rem, 100%);
-        box-shadow: var(--shadow-card);
-      }
-    }
-    /* On phones it's a sheet above the bottom navigation. */
     @media (max-width: 760px) {
-      :host(.open) {
-        top: auto;
-        bottom: 4.5rem;
-        width: 100%;
-      }
       .panel-body {
+        --drawer-hidden: translateY(100%);
+        inset: auto 0 4.5rem;
+        width: 100%;
         height: 55vh;
+        overflow-y: auto;
+        grid-template-rows: auto auto auto;
         border-left: 0;
         border-top: 3px solid var(--inspector-teal);
+      }
+      .middle {
+        overflow: visible;
       }
       .opener {
         bottom: 5.5rem;
@@ -480,11 +463,11 @@ export class Inspector {
   private readonly appRouter = inject(AppRouter);
   private readonly location = inject(Location);
   protected readonly log = inject(EventLog);
-  protected readonly lab = inject(DemoLab);
-  protected readonly origin = performance.timeOrigin;
-  protected readonly speeds = backendSpeeds;
+  protected readonly useCases = createInspectorUseCases();
 
   protected readonly open = signal(readOpen());
+  protected readonly tab = signal<InspectorTab>('params');
+  protected readonly activeCaseId = signal<string | null>(null);
   // How many events had been added when the inspector was last open.
   private readonly seen = signal(this.log.added());
   protected readonly unseen = computed(() => this.log.added() - this.seen());
@@ -545,6 +528,7 @@ export class Inspector {
       ];
     },
   });
+  protected readonly changedCount = computed(() => this.rows().filter((row) => row.changed).length);
 
   constructor() {
     // `rows` compares with the previous URL it computed. The template reads it only while the
@@ -558,21 +542,14 @@ export class Inspector {
     });
   }
 
-  protected readonly showHint = signal(!readHintDismissed());
-
-  protected dismissHint() {
-    this.showHint.set(false);
-    writeHintDismissed();
-  }
-
   protected setOpen(open: boolean) {
     this.open.set(open);
     writeOpen(open);
   }
 
-  // A typed route can't build this link, because its codec can't write `abc`, so the inspector
-  // navigates through the escape hatch.
-  protected openUnreadableLink() {
-    void this.appRouter.escapeHatch.navigateByUrl('/library?minRating=abc');
+  protected runUseCase(useCase: InspectorUseCase) {
+    this.activeCaseId.set(useCase.id);
+    this.log.add('app', 'Use case', useCase.title);
+    void useCase.run();
   }
 }

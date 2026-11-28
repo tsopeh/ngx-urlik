@@ -95,6 +95,10 @@ Plain Angular Router makes this painful because it treats the URL as untyped tex
 - **Typed reads and writes.** Components read typed signals, guards read typed snapshots, and every link, patch, and form binding serializes through the exact same codecs.
 - **Standard Angular Router underneath.** `provideAppRouter()` calls `provideRouter()`, so guards, resolvers, `routerLink`, `routerLinkActive`, and server rendering work unchanged.
 
+## Try the live demo
+
+Open **[TasteTrack](https://tsopeh.github.io/ngx-urlik)** to try `ngx-urlik` in the browser, or run `npm ci && npm start` locally. The demo app includes its own inspector panel—built solely on `ngx-urlik`'s public APIs (`params()`, `escapeHatch.events`, and `diagnostics`)—so you can trigger common use cases and watch active routes, decoded parameters, reference stability, debounced form writes, guard declines, and codec warnings in real time. See [TasteTrack demo](#tastetrack-demo) for what each page demonstrates.
+
 ## Install
 
 Requires Angular `22.2.6` or a later `22.x` release. `@angular/forms` is optional unless you import `ngx-urlik/forms`.
@@ -586,22 +590,20 @@ mkdir -p .claude/skills && ln -s ../../node_modules/ngx-urlik/skills/ngx-urlik .
 
 ## TasteTrack demo
 
-The [demo app](https://github.com/tsopeh/ngx-urlik/tree/master/projects/demo-app) is a movie and TV journal built with `ngx-urlik`. Try it live at <https://tsopeh.github.io/ngx-urlik>, or run `npm ci && npm start` locally.
+The [demo app](https://github.com/tsopeh/ngx-urlik/tree/master/projects/demo-app) is a movie and TV journal built with `ngx-urlik` ([live demo](https://tsopeh.github.io/ngx-urlik)). Change the movie genres, sort order, and page size, then reload: every filter survives because the URL owns it. Open _Brambleworth Manor_, season 2, episode 1: the URL reads `/tv/brambleworth-manor/s/2/e/1` while the app receives `tv_brambleworth-manor` through a custom codec.
 
-Change the movie genres, sort order, and page size, then reload. Every filter stays because the URL owns it. Open _Brambleworth Manor_, season 2, episode 1: the URL reads `/tv/brambleworth-manor/s/2/e/1` while the app receives `tv_brambleworth-manor` through a custom codec. A built-in inspector beside the page shows the active routes, each parameter's source, reference changes across navigations, form debounce writes, and router warnings.
-
-| Page                    | Demonstrates                                                                    |
-| ----------------------- | ------------------------------------------------------------------------------- |
-| Movie & TV browsing     | Inherited parent query parameters, genre `listCodec`, sorting, pagination       |
-| Show → season → episode | Inherited path parameters, custom codecs                                        |
-| Detail pages            | Shared component across routes (`ifActive`), section fragments                  |
-| Library                 | Signal Forms validation, guard-declined writes, `onWriteFailure`                |
-| Viewing history         | Reactive Forms with debounced, validated search                                 |
-| People & studios        | `writeOn: 'submit'` search form                                                 |
-| Person page             | Direct `patchQuery()` updates from buttons without a form                       |
-| Sidebar                 | `ifActive()` with query parameter matching                                      |
-| Tab titles              | `paramsSnapshot()` in title resolvers                                           |
-| Settings & Inspector    | Simulated latency, guard toggles, `escapeHatch.events`, `diagnostics: { warn }` |
+| Page                      | Demonstrates                                                                                         |
+| ------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Movie & TV browsing       | Inherited parent query parameters, genre `listCodec`, sorting, pagination                            |
+| Show → season → episode   | Inherited path parameters, custom codecs                                                             |
+| Detail pages              | Shared component across routes (`ifActive`), section fragments                                       |
+| Library                   | Signal Forms validation, guard-declined writes, `onWriteFailure`                                     |
+| Viewing history           | Reactive Forms with debounced, validated search                                                      |
+| People & studios          | `writeOn: 'submit'` search form                                                                      |
+| Person page               | Direct `patchQuery()` updates from buttons without a form                                            |
+| Sidebar                   | `ifActive()` with query parameter matching                                                           |
+| Tab titles                | `paramsSnapshot()` in title resolvers                                                                |
+| Settings & demo inspector | Simulated latency, guard toggles, one-click use cases, `escapeHatch.events`, `diagnostics: { warn }` |
 
 ## Develop
 
