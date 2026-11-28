@@ -96,17 +96,17 @@ describe('query writes', () => {
   it("doesn't change params() for a patch the URL already holds", async () => {
     const { appRouter, router } = setup();
     await router.navigateByUrl('/results?search=elm');
-    const results = appRouter.routes.RESULTS;
+    const resultsRoute = appRouter.routes.RESULTS;
     let runs = 0;
     const query = computed(() => {
       runs++;
-      return results.params().query;
+      return resultsRoute.params().query;
     });
-    const before = results.params();
+    const before = resultsRoute.params();
     query();
 
-    await results.patchQuery({ search: 'elm' });
-    expect(results.params()).toBe(before);
+    await resultsRoute.patchQuery({ search: 'elm' });
+    expect(resultsRoute.params()).toBe(before);
     query();
     expect(runs).toBe(1);
   });
@@ -135,10 +135,10 @@ describe('query writes', () => {
       route.queryParamMap.get('search') === 'oak' ? release.promise : true,
     );
     await router.navigateByUrl('/results');
-    const results = appRouter.routes.RESULTS;
+    const resultsRoute = appRouter.routes.RESULTS;
 
-    const away = results.navigate({ query: { search: 'oak' } });
-    const patch = results.patchQuery({ search: 'fir' });
+    const away = resultsRoute.navigate({ query: { search: 'oak' } });
+    const patch = resultsRoute.patchQuery({ search: 'fir' });
     release.resolve(true);
 
     expect(await Promise.all([away, patch])).toEqual([true, false]);
@@ -200,9 +200,9 @@ describe('query writes', () => {
   it('lets the later of two writes in the same turn win on a field they share', async () => {
     const { appRouter, router } = setup();
     await router.navigateByUrl('/results?search=a');
-    const results = appRouter.routes.RESULTS;
-    const first = results.patchQuery({ search: `${results.params().query.search}b` });
-    const second = results.patchQuery({ search: `${results.params().query.search}c` });
+    const resultsRoute = appRouter.routes.RESULTS;
+    const first = resultsRoute.patchQuery({ search: `${resultsRoute.params().query.search}b` });
+    const second = resultsRoute.patchQuery({ search: `${resultsRoute.params().query.search}c` });
 
     expect(await Promise.all([first, second])).toEqual([true, true]);
     expect(router.url).toBe('/results?search=ac');
@@ -222,9 +222,9 @@ describe('query writes', () => {
   it('writes a field back to its URL value while another write runs', async () => {
     const { appRouter, router } = setup();
     await router.navigateByUrl('/results?search=old');
-    const results = appRouter.routes.RESULTS;
-    const first = results.patchQuery({ search: 'new' });
-    const second = results.patchQuery({ search: 'old' });
+    const resultsRoute = appRouter.routes.RESULTS;
+    const first = resultsRoute.patchQuery({ search: 'new' });
+    const second = resultsRoute.patchQuery({ search: 'old' });
 
     expect(await Promise.all([first, second])).toEqual([true, true]);
     expect(router.url).toBe('/results?search=old');
@@ -239,9 +239,9 @@ describe('query writes', () => {
         starts.push(event.url);
       }
     });
-    const results = appRouter.routes.RESULTS;
-    const first = results.patchQuery({ search: 'new' });
-    const second = results.patchQuery({ search: 'new' });
+    const resultsRoute = appRouter.routes.RESULTS;
+    const first = resultsRoute.patchQuery({ search: 'new' });
+    const second = resultsRoute.patchQuery({ search: 'new' });
 
     expect(await Promise.all([first, second])).toEqual([true, true]);
     expect(starts).toEqual(['/results?search=new']);
@@ -314,10 +314,10 @@ describe('query writes', () => {
     );
     TestBed.configureTestingModule({ providers: [definition.provideAppRouter()] });
     const router = TestBed.inject(Router);
-    const results = TestBed.inject(definition.AppRouter).routes.RESULTS;
+    const resultsRoute = TestBed.inject(definition.AppRouter).routes.RESULTS;
     await router.navigateByUrl('/results?page=bad&search=old');
 
-    expect(await results.patchQuery({ search: 'new' })).toBe(true);
+    expect(await resultsRoute.patchQuery({ search: 'new' })).toBe(true);
     expect(router.url).toBe('/results?page=bad&search=new');
     expect(diagnostics).toEqual([]);
   });
@@ -330,10 +330,10 @@ describe('query writes', () => {
       return true;
     });
     await router.navigateByUrl('/results?search=old');
-    const results = appRouter.routes.RESULTS;
+    const resultsRoute = appRouter.routes.RESULTS;
 
-    await expect(results.patchQuery({ search: 'boom' })).rejects.toThrow('guard failed');
-    expect(await results.patchQuery({ search: 'ok' })).toBe(true);
+    await expect(resultsRoute.patchQuery({ search: 'boom' })).rejects.toThrow('guard failed');
+    expect(await resultsRoute.patchQuery({ search: 'ok' })).toBe(true);
     expect(router.url).toBe('/results?search=ok');
   });
 });

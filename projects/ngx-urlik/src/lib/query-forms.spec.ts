@@ -60,7 +60,7 @@ async function setup(guard: CanActivateFn = () => true) {
   TestBed.configureTestingModule({ providers: [definition.provideAppRouter()] });
   const router = TestBed.inject(Router);
   await router.navigateByUrl('/results');
-  return { results: TestBed.inject(definition.AppRouter).routes.RESULTS, router };
+  return { resultsRoute: TestBed.inject(definition.AppRouter).routes.RESULTS, router };
 }
 
 // Sets a control the way Angular's input directives do when the user types.
@@ -105,7 +105,7 @@ describe('query forms', () => {
   afterEach(() => vi.useRealTimers());
 
   it('commits a multi-field reactive edit in one navigation', async () => {
-    const { results, router } = await setup();
+    const { resultsRoute, router } = await setup();
     await router.navigateByUrl('/results?search=old&page=4&campaign=summer');
     const starts: string[] = [];
     router.events.subscribe((event) => {
@@ -113,7 +113,7 @@ describe('query forms', () => {
         starts.push(event.url);
       }
     });
-    const { form } = TestBed.runInInjectionContext(() => createQueryParamsFormGroup(results));
+    const { form } = TestBed.runInInjectionContext(() => createQueryParamsFormGroup(resultsRoute));
     form.patchValue({ search: 'new', page: 1 });
 
     await elapse();
@@ -123,9 +123,9 @@ describe('query forms', () => {
   });
 
   it("resets a created form group to the route's defaults", async () => {
-    const { results, router } = await setup();
+    const { resultsRoute, router } = await setup();
     await router.navigateByUrl('/results?search=oak&page=3');
-    const { form } = TestBed.runInInjectionContext(() => createQueryParamsFormGroup(results));
+    const { form } = TestBed.runInInjectionContext(() => createQueryParamsFormGroup(resultsRoute));
 
     form.reset();
     expect(form.getRawValue()).toEqual({ search: '', page: 1 });
@@ -134,14 +134,14 @@ describe('query forms', () => {
   });
 
   it('commits a multi-field signal form edit in one navigation', async () => {
-    const { results, router } = await setup();
+    const { resultsRoute, router } = await setup();
     const starts: string[] = [];
     router.events.subscribe((event) => {
       if (event instanceof NavigationStart) {
         starts.push(event.url);
       }
     });
-    const binding = TestBed.runInInjectionContext(() => createQueryParamsSignalForm(results));
+    const binding = TestBed.runInInjectionContext(() => createQueryParamsSignalForm(resultsRoute));
     binding.model.update((query) => ({ ...query, search: 'new', page: 2 }));
     TestBed.flushEffects();
 
@@ -151,8 +151,8 @@ describe('query forms', () => {
   });
 
   it('keeps an invalid draft when a navigation changes that field', async () => {
-    const { results, router } = await setup();
-    const { form } = TestBed.runInInjectionContext(() => createQueryParamsFormGroup(results));
+    const { resultsRoute, router } = await setup();
+    const { form } = TestBed.runInInjectionContext(() => createQueryParamsFormGroup(resultsRoute));
     form.controls.search.addValidators(Validators.minLength(10));
     form.controls.search.setValue('draft');
     expect(form.controls.search.value).toBe('draft');
@@ -164,13 +164,13 @@ describe('query forms', () => {
   });
 
   it('adds up a form edit and a patch made in the same step', async () => {
-    const { results, router } = await setup();
+    const { resultsRoute, router } = await setup();
     const onWriteFailure = vi.fn();
     const { form } = TestBed.runInInjectionContext(() =>
-      createQueryParamsFormGroup(results, { onWriteFailure }),
+      createQueryParamsFormGroup(resultsRoute, { onWriteFailure }),
     );
     form.controls.search.setValue('first');
-    const direct = results.patchQuery({ page: 2 });
+    const direct = resultsRoute.patchQuery({ page: 2 });
 
     expect(await direct).toBe(true);
     expect(router.url).toBe('/results?search=first&page=2');
@@ -178,10 +178,12 @@ describe('query forms', () => {
   });
 
   it('writes only the edited field over a patch that just landed', async () => {
-    const { results, router } = await setup();
-    const { model } = TestBed.runInInjectionContext(() => createQueryParamsSignalForm(results));
+    const { resultsRoute, router } = await setup();
+    const { model } = TestBed.runInInjectionContext(() =>
+      createQueryParamsSignalForm(resultsRoute),
+    );
     model.update((query) => ({ ...query, search: 'elm' }));
-    await results.patchQuery({ page: 2 });
+    await resultsRoute.patchQuery({ page: 2 });
 
     // The patch reaches the URL before the form writes. The form still shows page 1, but nobody
     // edited it.
@@ -191,10 +193,10 @@ describe('query forms', () => {
   });
 
   it('keeps the draft and reports a decline when a navigation cancels the write', async () => {
-    const { results, router } = await setup();
+    const { resultsRoute, router } = await setup();
     const onWriteFailure = vi.fn();
     const { form } = TestBed.runInInjectionContext(() =>
-      createQueryParamsFormGroup(results, { onWriteFailure }),
+      createQueryParamsFormGroup(resultsRoute, { onWriteFailure }),
     );
     form.controls.search.setValue('first');
     const direct = router.navigateByUrl('/results?page=2');
@@ -209,11 +211,11 @@ describe('query forms', () => {
   });
 
   it("doesn't report a decline when the user's next edit replaces the write", async () => {
-    const { results, router } = await setup();
+    const { resultsRoute, router } = await setup();
     const onWriteFailure = vi.fn();
-    const write = vi.spyOn(results, 'patchQuery');
+    const write = vi.spyOn(resultsRoute, 'patchQuery');
     const { form } = TestBed.runInInjectionContext(() =>
-      createQueryParamsFormGroup(results, { onWriteFailure }),
+      createQueryParamsFormGroup(resultsRoute, { onWriteFailure }),
     );
     form.controls.search.setValue('e');
     form.controls.search.setValue('el');
@@ -226,8 +228,8 @@ describe('query forms', () => {
   });
 
   it('writes a draft that a navigation cancelled with the next change', async () => {
-    const { results, router } = await setup();
-    const { form } = TestBed.runInInjectionContext(() => createQueryParamsFormGroup(results));
+    const { resultsRoute, router } = await setup();
+    const { form } = TestBed.runInInjectionContext(() => createQueryParamsFormGroup(resultsRoute));
     form.controls.search.setValue('first');
     await router.navigateByUrl('/results?page=2');
     TestBed.flushEffects();
@@ -239,15 +241,15 @@ describe('query forms', () => {
   });
 
   it('follows a URL change that is written into a signal form in one effect run', async () => {
-    const { results, router } = await setup();
+    const { resultsRoute, router } = await setup();
     let reads = 0;
     const counted = {
       params: () => {
         reads++;
-        return results.params();
+        return resultsRoute.params();
       },
-      patchQuery: results.patchQuery.bind(results),
-    } as typeof results;
+      patchQuery: resultsRoute.patchQuery.bind(resultsRoute),
+    } as typeof resultsRoute;
     const binding = TestBed.runInInjectionContext(() => createQueryParamsSignalForm(counted));
     TestBed.flushEffects();
 
@@ -293,16 +295,16 @@ describe('query forms', () => {
       TestBed.configureTestingModule({ providers: [definition.provideAppRouter()] });
       const router = TestBed.inject(Router);
       await router.navigateByUrl('/results?sort=year:desc');
-      return { results: TestBed.inject(definition.AppRouter).routes.RESULTS, router };
+      return { resultsRoute: TestBed.inject(definition.AppRouter).routes.RESULTS, router };
     };
 
     it("doesn't write or run beforeWrite when picking the sort that is already chosen", async () => {
-      const { results, router } = await sortSetup();
+      const { resultsRoute, router } = await sortSetup();
       const onWriteFailure = vi.fn();
-      const write = vi.spyOn(results, 'patchQuery');
+      const write = vi.spyOn(resultsRoute, 'patchQuery');
       const written: string[][] = [];
       const { form } = TestBed.runInInjectionContext(() =>
-        createQueryParamsFormGroup(results, {
+        createQueryParamsFormGroup(resultsRoute, {
           onWriteFailure,
           beforeWrite: (patch) => {
             written.push(Object.keys(patch));
@@ -325,8 +327,10 @@ describe('query forms', () => {
     });
 
     it('keeps an equal object value in the form after a write succeeds', async () => {
-      const { results, router } = await sortSetup();
-      const { form } = TestBed.runInInjectionContext(() => createQueryParamsFormGroup(results));
+      const { resultsRoute, router } = await sortSetup();
+      const { form } = TestBed.runInInjectionContext(() =>
+        createQueryParamsFormGroup(resultsRoute),
+      );
       const nextSort: Sort = { field: 'title', direction: 'desc' };
 
       form.controls.sort.setValue(nextSort);
@@ -335,7 +339,7 @@ describe('query forms', () => {
       expect(form.controls.sort.value).toBe(nextSort);
 
       const signalBinding = TestBed.runInInjectionContext(() =>
-        createQueryParamsSignalForm(results),
+        createQueryParamsSignalForm(resultsRoute),
       );
       const modelSort: Sort = { field: 'rating', direction: 'asc' };
       signalBinding.model.update((query) => ({ ...query, sort: modelSort }));
@@ -364,8 +368,10 @@ describe('query forms', () => {
       TestBed.configureTestingModule({ providers: [definition.provideAppRouter()] });
       const router = TestBed.inject(Router);
       await router.navigateByUrl('/results?page=2');
-      const results = TestBed.inject(definition.AppRouter).routes.RESULTS;
-      const { form } = TestBed.runInInjectionContext(() => createQueryParamsFormGroup(results));
+      const resultsRoute = TestBed.inject(definition.AppRouter).routes.RESULTS;
+      const { form } = TestBed.runInInjectionContext(() =>
+        createQueryParamsFormGroup(resultsRoute),
+      );
 
       form.controls.page.setValue(Number.NaN);
       await elapse();
@@ -377,18 +383,18 @@ describe('query forms', () => {
   });
 
   it("doesn't write a form edit that goes back to the URL's value", async () => {
-    const { results, router } = await setup();
+    const { resultsRoute, router } = await setup();
     await router.navigateByUrl('/results?search=elm');
-    const write = vi.spyOn(results, 'patchQuery');
+    const write = vi.spyOn(resultsRoute, 'patchQuery');
     const { form } = TestBed.runInInjectionContext(() =>
-      createQueryParamsFormGroup(results, { debounce: { search: 20 } }),
+      createQueryParamsFormGroup(resultsRoute, { debounce: { search: 20 } }),
     );
     let runs = 0;
     const query = computed(() => {
       runs++;
-      return results.params().query;
+      return resultsRoute.params().query;
     });
-    const before = results.params();
+    const before = resultsRoute.params();
     query();
 
     // The user types a letter and deletes it before the debounce ends.
@@ -397,15 +403,17 @@ describe('query forms', () => {
     await elapse(20);
     expect(write).not.toHaveBeenCalled();
     TestBed.tick();
-    expect(results.params()).toBe(before);
+    expect(resultsRoute.params()).toBe(before);
     query();
     expect(runs).toBe(1);
   });
 
   describe('validators', () => {
     it("doesn't write a reactive field until it is valid, and writes an empty value", async () => {
-      const { results, router } = await setup();
-      const { form } = TestBed.runInInjectionContext(() => createQueryParamsFormGroup(results));
+      const { resultsRoute, router } = await setup();
+      const { form } = TestBed.runInInjectionContext(() =>
+        createQueryParamsFormGroup(resultsRoute),
+      );
       form.controls.search.addValidators(Validators.minLength(3));
 
       form.controls.search.setValue('el');
@@ -421,11 +429,11 @@ describe('query forms', () => {
     });
 
     it("doesn't report a decline when an invalid field goes back to its URL value", async () => {
-      const { results, router } = await setup();
+      const { resultsRoute, router } = await setup();
       const onWriteFailure = vi.fn();
-      const write = vi.spyOn(results, 'patchQuery');
+      const write = vi.spyOn(resultsRoute, 'patchQuery');
       const { form } = TestBed.runInInjectionContext(() =>
-        createQueryParamsFormGroup(results, { onWriteFailure }),
+        createQueryParamsFormGroup(resultsRoute, { onWriteFailure }),
       );
       form.controls.search.addValidators(Validators.minLength(3));
 
@@ -438,8 +446,10 @@ describe('query forms', () => {
     });
 
     it('writes a reactive field once its async validator passes', async () => {
-      const { results, router } = await setup();
-      const { form } = TestBed.runInInjectionContext(() => createQueryParamsFormGroup(results));
+      const { resultsRoute, router } = await setup();
+      const { form } = TestBed.runInInjectionContext(() =>
+        createQueryParamsFormGroup(resultsRoute),
+      );
       let settle!: (errors: null | { taken: true }) => void;
       form.controls.search.addAsyncValidators(() => new Promise((resolve) => (settle = resolve)));
 
@@ -452,8 +462,10 @@ describe('query forms', () => {
     });
 
     it('writes a disabled reactive field that changes', async () => {
-      const { results, router } = await setup();
-      const { form } = TestBed.runInInjectionContext(() => createQueryParamsFormGroup(results));
+      const { resultsRoute, router } = await setup();
+      const { form } = TestBed.runInInjectionContext(() =>
+        createQueryParamsFormGroup(resultsRoute),
+      );
       form.controls.search.disable();
 
       form.controls.search.setValue('elm');
@@ -462,9 +474,9 @@ describe('query forms', () => {
     });
 
     it("doesn't write a signal form field until its schema passes", async () => {
-      const { results, router } = await setup();
+      const { resultsRoute, router } = await setup();
       const binding = TestBed.runInInjectionContext(() =>
-        createQueryParamsSignalForm(results, {
+        createQueryParamsSignalForm(resultsRoute, {
           schema: (fields) => minLength(fields.search, 3),
         }),
       );
@@ -482,7 +494,7 @@ describe('query forms', () => {
 
   describe("writeOn: 'submit'", () => {
     // Set by each test before it creates a component.
-    let results: Awaited<ReturnType<typeof setup>>['results'];
+    let resultsRoute: Awaited<ReturnType<typeof setup>>['resultsRoute'];
 
     @Component({
       imports: [ReactiveFormsModule],
@@ -493,11 +505,11 @@ describe('query forms', () => {
       `,
     })
     class ReactiveFilters {
-      readonly form = createQueryParamsFormGroup(results, { writeOn: 'submit' }).form;
+      readonly form = createQueryParamsFormGroup(resultsRoute, { writeOn: 'submit' }).form;
     }
 
     it('writes typing and values set by code only when a <form [formGroup]> is submitted', async () => {
-      ({ results } = await setup());
+      ({ resultsRoute } = await setup());
       const router = TestBed.inject(Router);
       const starts: string[] = [];
       router.events.subscribe((event) => {
@@ -523,7 +535,7 @@ describe('query forms', () => {
     });
 
     it("doesn't write when the submitted form has errors, and keeps the edits", async () => {
-      ({ results } = await setup());
+      ({ resultsRoute } = await setup());
       const router = TestBed.inject(Router);
       const fixture = TestBed.createComponent(ReactiveFilters);
       fixture.detectChanges();
@@ -543,7 +555,7 @@ describe('query forms', () => {
     });
 
     it('takes a URL change into a field over its unsubmitted edit, and keeps the others', async () => {
-      ({ results } = await setup());
+      ({ resultsRoute } = await setup());
       const router = TestBed.inject(Router);
       const fixture = TestBed.createComponent(ReactiveFilters);
       fixture.detectChanges();
@@ -570,7 +582,7 @@ describe('query forms', () => {
       `,
     })
     class SignalFilters {
-      readonly binding = createQueryParamsSignalForm(results, {
+      readonly binding = createQueryParamsSignalForm(resultsRoute, {
         schema: (fields) => {
           debounce(fields.search, 10_000);
           minLength(fields.search, 3);
@@ -581,7 +593,7 @@ describe('query forms', () => {
     }
 
     it('writes a Signal Form when a <form [formRoot]> is submitted, waiting typing included', async () => {
-      ({ results } = await setup());
+      ({ resultsRoute } = await setup());
       const router = TestBed.inject(Router);
       const fixture = TestBed.createComponent(SignalFilters);
       fixture.detectChanges();
@@ -599,7 +611,7 @@ describe('query forms', () => {
     });
 
     it("doesn't write a Signal Form submitted with errors", async () => {
-      ({ results } = await setup());
+      ({ resultsRoute } = await setup());
       const router = TestBed.inject(Router);
       const fixture = TestBed.createComponent(SignalFilters);
       fixture.detectChanges();
@@ -617,7 +629,7 @@ describe('query forms', () => {
       const guard = new Promise<boolean>((resolve) => {
         allow = resolve;
       });
-      ({ results } = await setup((route) =>
+      ({ resultsRoute } = await setup((route) =>
         route.queryParamMap.get('search') === 'elm' ? guard : true,
       ));
       const router = TestBed.inject(Router);
@@ -637,7 +649,7 @@ describe('query forms', () => {
     });
 
     it('writes typing that debounce() still holds when the write comes from code', async () => {
-      ({ results } = await setup());
+      ({ resultsRoute } = await setup());
       const router = TestBed.inject(Router);
       const fixture = TestBed.createComponent(SignalFilters);
       fixture.detectChanges();
@@ -648,14 +660,14 @@ describe('query forms', () => {
     });
 
     it('writes a reactive form from code with the returned write, unless it has errors', async () => {
-      ({ results } = await setup());
+      ({ resultsRoute } = await setup());
       const router = TestBed.inject(Router);
       const form = new FormGroup({
         search: new FormControl('', { nonNullable: true, validators: Validators.minLength(3) }),
         page: new FormControl(1, { nonNullable: true }),
       });
       const { write } = TestBed.runInInjectionContext(() =>
-        bindQueryParamsToFormGroup(results, form, { writeOn: 'submit' }),
+        bindQueryParamsToFormGroup(resultsRoute, form, { writeOn: 'submit' }),
       );
 
       // The page is valid, but the search's error stops the whole form from being written.
@@ -669,13 +681,13 @@ describe('query forms', () => {
     });
 
     it('writes a created form from code with the returned write, unless it has errors', async () => {
-      ({ results } = await setup());
+      ({ resultsRoute } = await setup());
       const router = TestBed.inject(Router);
       const reactive = TestBed.runInInjectionContext(() =>
-        createQueryParamsFormGroup(results, { writeOn: 'submit' }),
+        createQueryParamsFormGroup(resultsRoute, { writeOn: 'submit' }),
       );
       const signals = TestBed.runInInjectionContext(() =>
-        createQueryParamsSignalForm(results, {
+        createQueryParamsSignalForm(resultsRoute, {
           schema: (fields) => minLength(fields.search, 3),
           writeOn: 'submit',
         }),
@@ -693,16 +705,16 @@ describe('query forms', () => {
     });
 
     it("follows a Signal Form's own validator rules inside Angular's submit()", async () => {
-      ({ results } = await setup());
+      ({ resultsRoute } = await setup());
       const router = TestBed.inject(Router);
-      const model = signal(results.params().query);
+      const model = signal(resultsRoute.params().query);
       const search = TestBed.runInInjectionContext(() =>
         signalForm(model, (fields) => minLength(fields.search, 3), {
           submission: { action: () => binding.write(), ignoreValidators: 'all' },
         }),
       );
       const binding: QueryParamsBinding = TestBed.runInInjectionContext(() =>
-        bindQueryParamsToSignalForm(results, search, { writeOn: 'submit' }),
+        bindQueryParamsToSignalForm(resultsRoute, search, { writeOn: 'submit' }),
       );
 
       model.update((query) => ({ ...query, search: 'el' }));
@@ -712,14 +724,14 @@ describe('query forms', () => {
     });
 
     it('writes a Signal Form you built when its submit action calls the returned write', async () => {
-      ({ results } = await setup());
+      ({ resultsRoute } = await setup());
       const router = TestBed.inject(Router);
-      const model = signal(results.params().query);
+      const model = signal(resultsRoute.params().query);
       const search = TestBed.runInInjectionContext(() =>
         signalForm(model, { submission: { action: () => binding.write() } }),
       );
       const binding: QueryParamsBinding = TestBed.runInInjectionContext(() =>
-        bindQueryParamsToSignalForm(results, search, { writeOn: 'submit' }),
+        bindQueryParamsToSignalForm(resultsRoute, search, { writeOn: 'submit' }),
       );
 
       model.update((query) => ({ ...query, search: 'elm' }));
@@ -735,9 +747,9 @@ describe('query forms', () => {
 
   describe('write()', () => {
     it('resolves once the typing it writes is in the URL', async () => {
-      const { results, router } = await setup();
+      const { resultsRoute, router } = await setup();
       const { form, write } = TestBed.runInInjectionContext(() =>
-        createQueryParamsFormGroup(results, { debounce: { search: 10_000 } }),
+        createQueryParamsFormGroup(resultsRoute, { debounce: { search: 10_000 } }),
       );
 
       typeInto(form.controls.search, 'elm');
@@ -746,9 +758,9 @@ describe('query forms', () => {
     });
 
     it('resolves once a write already running settles', async () => {
-      const { results, router } = await setup();
+      const { resultsRoute, router } = await setup();
       const { form, write } = TestBed.runInInjectionContext(() =>
-        createQueryParamsFormGroup(results),
+        createQueryParamsFormGroup(resultsRoute),
       );
 
       // The value set by code is already on its way, so write() has nothing new to send.
@@ -758,14 +770,16 @@ describe('query forms', () => {
     });
 
     it('writes only the valid fields of a Reactive form with errors', async () => {
-      const { results, router } = await setup();
+      const { resultsRoute, router } = await setup();
       const form = new FormGroup({
         search: new FormControl('', { nonNullable: true }),
         page: new FormControl(1, { nonNullable: true, validators: Validators.min(1) }),
       });
       // The delays outlast the test, so only write() sends the typing.
       const { write } = TestBed.runInInjectionContext(() =>
-        bindQueryParamsToFormGroup(results, form, { debounce: { search: 10_000, page: 10_000 } }),
+        bindQueryParamsToFormGroup(resultsRoute, form, {
+          debounce: { search: 10_000, page: 10_000 },
+        }),
       );
 
       typeInto(form.controls.search, 'elm');
@@ -780,9 +794,9 @@ describe('query forms', () => {
     });
 
     it('writes only the valid fields of a Signal Form with errors', async () => {
-      const { results, router } = await setup();
+      const { resultsRoute, router } = await setup();
       const { form, write } = TestBed.runInInjectionContext(() =>
-        createQueryParamsSignalForm(results, {
+        createQueryParamsSignalForm(resultsRoute, {
           schema: (fields) => {
             debounce(fields.search, 10_000);
             min(fields.page, 1);
@@ -800,7 +814,7 @@ describe('query forms', () => {
 
   describe('debounce', () => {
     it('writes a debounced field after its last change without delaying other fields', async () => {
-      const { results, router } = await setup();
+      const { resultsRoute, router } = await setup();
       const starts: string[] = [];
       router.events.subscribe((event) => {
         if (event instanceof NavigationStart) {
@@ -808,7 +822,7 @@ describe('query forms', () => {
         }
       });
       const { form } = TestBed.runInInjectionContext(() =>
-        createQueryParamsFormGroup(results, { debounce: { search: 200 } }),
+        createQueryParamsFormGroup(resultsRoute, { debounce: { search: 200 } }),
       );
 
       typeInto(form.controls.search, 'e');
@@ -825,7 +839,7 @@ describe('query forms', () => {
     });
 
     it('waits for what the user types into inputs and selects', async () => {
-      const { results, router } = await setup();
+      const { resultsRoute, router } = await setup();
       @Component({
         imports: [ReactiveFormsModule],
         template: `
@@ -839,7 +853,7 @@ describe('query forms', () => {
         `,
       })
       class Filters {
-        readonly form = createQueryParamsFormGroup(results, {
+        readonly form = createQueryParamsFormGroup(resultsRoute, {
           debounce: { search: 200, page: 200 },
         }).form;
       }
@@ -858,7 +872,7 @@ describe('query forms', () => {
     });
 
     it('writes typing still waiting when the form is submitted', async () => {
-      const { results, router } = await setup();
+      const { resultsRoute, router } = await setup();
       @Component({
         imports: [ReactiveFormsModule],
         template: `
@@ -868,7 +882,8 @@ describe('query forms', () => {
         `,
       })
       class Filters {
-        readonly form = createQueryParamsFormGroup(results, { debounce: { search: 10_000 } }).form;
+        readonly form = createQueryParamsFormGroup(resultsRoute, { debounce: { search: 10_000 } })
+          .form;
       }
       const fixture = TestBed.createComponent(Filters);
       fixture.detectChanges();
@@ -882,7 +897,7 @@ describe('query forms', () => {
 
     // Each field checks its own validators, so a submit with errors still writes the valid ones.
     it('writes valid typing still waiting when a form with errors is submitted', async () => {
-      const { results, router } = await setup();
+      const { resultsRoute, router } = await setup();
       @Component({
         imports: [ReactiveFormsModule],
         template: `
@@ -896,7 +911,7 @@ describe('query forms', () => {
           search: new FormControl('', { nonNullable: true }),
           page: new FormControl(1, { nonNullable: true, validators: Validators.min(1) }),
         });
-        readonly binding = bindQueryParamsToFormGroup(results, this.form, {
+        readonly binding = bindQueryParamsToFormGroup(resultsRoute, this.form, {
           debounce: { search: 10_000 },
         });
       }
@@ -913,9 +928,9 @@ describe('query forms', () => {
     });
 
     it('writes valid typing debounce() still holds when a Signal Form with errors is submitted', async () => {
-      const { results, router } = await setup();
+      const { resultsRoute, router } = await setup();
       const { model, form } = TestBed.runInInjectionContext(() =>
-        createQueryParamsSignalForm(results, {
+        createQueryParamsSignalForm(resultsRoute, {
           schema: (fields) => {
             debounce(fields.search, 10_000);
             min(fields.page, 1);
@@ -932,9 +947,9 @@ describe('query forms', () => {
     });
 
     it('waits for typing that follows a URL change to the same field', async () => {
-      const { results, router } = await setup();
+      const { resultsRoute, router } = await setup();
       const { form } = TestBed.runInInjectionContext(() =>
-        createQueryParamsFormGroup(results, { debounce: { search: 200 } }),
+        createQueryParamsFormGroup(resultsRoute, { debounce: { search: 200 } }),
       );
 
       // The form takes oak from the URL, and the user's next keystroke has to wait.
@@ -948,9 +963,9 @@ describe('query forms', () => {
     });
 
     it('writes a debounced field right away when code sets it', async () => {
-      const { results, router } = await setup();
+      const { resultsRoute, router } = await setup();
       const { form } = TestBed.runInInjectionContext(() =>
-        createQueryParamsFormGroup(results, { debounce: { search: 10_000 } }),
+        createQueryParamsFormGroup(resultsRoute, { debounce: { search: 10_000 } }),
       );
 
       form.patchValue({ search: 'elm' });
@@ -959,7 +974,7 @@ describe('query forms', () => {
     });
 
     it('lets a value set by code replace typing still waiting', async () => {
-      const { results, router } = await setup();
+      const { resultsRoute, router } = await setup();
       const starts: string[] = [];
       router.events.subscribe((event) => {
         if (event instanceof NavigationStart) {
@@ -967,7 +982,7 @@ describe('query forms', () => {
         }
       });
       const { form } = TestBed.runInInjectionContext(() =>
-        createQueryParamsFormGroup(results, { debounce: { search: 10_000 } }),
+        createQueryParamsFormGroup(resultsRoute, { debounce: { search: 10_000 } }),
       );
 
       typeInto(form.controls.search, 'el');
@@ -978,9 +993,9 @@ describe('query forms', () => {
     });
 
     it('writes typing still waiting when code sets the same value', async () => {
-      const { results, router } = await setup();
+      const { resultsRoute, router } = await setup();
       const { form } = TestBed.runInInjectionContext(() =>
-        createQueryParamsFormGroup(results, { debounce: { search: 10_000 } }),
+        createQueryParamsFormGroup(resultsRoute, { debounce: { search: 10_000 } }),
       );
 
       typeInto(form.controls.search, 'elm');
@@ -990,9 +1005,9 @@ describe('query forms', () => {
     });
 
     it('writes a debounced field on top of a navigation that changes other fields', async () => {
-      const { results, router } = await setup();
+      const { resultsRoute, router } = await setup();
       const { form } = TestBed.runInInjectionContext(() =>
-        createQueryParamsFormGroup(results, { debounce: { search: 40 } }),
+        createQueryParamsFormGroup(resultsRoute, { debounce: { search: 40 } }),
       );
 
       typeInto(form.controls.search, 'stale');
@@ -1003,9 +1018,9 @@ describe('query forms', () => {
     });
 
     it('lets the user leave while a debounced edit waits', async () => {
-      const { results, router } = await setup();
+      const { resultsRoute, router } = await setup();
       const { form } = TestBed.runInInjectionContext(() =>
-        createQueryParamsFormGroup(results, { debounce: { search: 10 } }),
+        createQueryParamsFormGroup(resultsRoute, { debounce: { search: 10 } }),
       );
 
       typeInto(form.controls.search, 'elm');
@@ -1020,9 +1035,9 @@ describe('query forms', () => {
     });
 
     it('drops a debounced reactive edit when a navigation changes that field', async () => {
-      const { results, router } = await setup();
+      const { resultsRoute, router } = await setup();
       const { form } = TestBed.runInInjectionContext(() =>
-        createQueryParamsFormGroup(results, { debounce: { search: 40 } }),
+        createQueryParamsFormGroup(resultsRoute, { debounce: { search: 40 } }),
       );
 
       // The user types, then presses Back to a URL with another search before the delay ends.
@@ -1036,9 +1051,11 @@ describe('query forms', () => {
     });
 
     it('drops a debounced signal form edit when a navigation changes that field', async () => {
-      const { results, router } = await setup();
+      const { resultsRoute, router } = await setup();
       const { form } = TestBed.runInInjectionContext(() =>
-        createQueryParamsSignalForm(results, { schema: (fields) => debounce(fields.search, 40) }),
+        createQueryParamsSignalForm(resultsRoute, {
+          schema: (fields) => debounce(fields.search, 40),
+        }),
       );
 
       // controlValue is what an input bound with [formField] sets on each keystroke.
@@ -1052,9 +1069,9 @@ describe('query forms', () => {
     });
 
     it('writes a field again after a navigation sets another value', async () => {
-      const { results, router } = await setup();
+      const { resultsRoute, router } = await setup();
       const { form } = TestBed.runInInjectionContext(() =>
-        createQueryParamsFormGroup(results, { debounce: { search: 200 } }),
+        createQueryParamsFormGroup(resultsRoute, { debounce: { search: 200 } }),
       );
 
       // Type 'elm', then navigate to 'oak' before the timer ends, then type 'elm' again.
@@ -1071,9 +1088,9 @@ describe('query forms', () => {
     it.each(['after', 'before'])(
       "keeps a debounced edit when that field's earlier write lands, if the form follows the URL %s the write settles",
       async (order) => {
-        const { results, router } = await setup();
+        const { resultsRoute, router } = await setup();
         const { form } = TestBed.runInInjectionContext(() =>
-          createQueryParamsFormGroup(results, { debounce: { search: 20 } }),
+          createQueryParamsFormGroup(resultsRoute, { debounce: { search: 20 } }),
         );
         const starts: string[] = [];
         router.events.subscribe((event) => {
@@ -1105,7 +1122,7 @@ describe('query forms', () => {
       'search' in patch ? { page: 1, ...patch } : patch;
 
     it('resets the page in the same reactive write as a debounced search', async () => {
-      const { results, router } = await setup();
+      const { resultsRoute, router } = await setup();
       await router.navigateByUrl('/results?page=4');
       const starts: string[] = [];
       router.events.subscribe((event) => {
@@ -1114,7 +1131,10 @@ describe('query forms', () => {
         }
       });
       const { form } = TestBed.runInInjectionContext(() =>
-        createQueryParamsFormGroup(results, { debounce: { search: 40 }, beforeWrite: resetPage }),
+        createQueryParamsFormGroup(resultsRoute, {
+          debounce: { search: 40 },
+          beforeWrite: resetPage,
+        }),
       );
 
       typeInto(form.controls.search, 'el');
@@ -1132,7 +1152,7 @@ describe('query forms', () => {
     });
 
     it('resets the page in the same signal form write as a search', async () => {
-      const { results, router } = await setup();
+      const { resultsRoute, router } = await setup();
       await router.navigateByUrl('/results?page=4');
       const starts: string[] = [];
       router.events.subscribe((event) => {
@@ -1141,7 +1161,7 @@ describe('query forms', () => {
         }
       });
       const binding = TestBed.runInInjectionContext(() =>
-        createQueryParamsSignalForm(results, { beforeWrite: resetPage }),
+        createQueryParamsSignalForm(resultsRoute, { beforeWrite: resetPage }),
       );
 
       binding.model.update((query) => ({ ...query, search: 'elm' }));
@@ -1153,10 +1173,13 @@ describe('query forms', () => {
     });
 
     it("doesn't reset the page when a debounced search ends where it started", async () => {
-      const { results, router } = await setup();
+      const { resultsRoute, router } = await setup();
       await router.navigateByUrl('/results?search=oak&page=3');
       const { form } = TestBed.runInInjectionContext(() =>
-        createQueryParamsFormGroup(results, { debounce: { search: 20 }, beforeWrite: resetPage }),
+        createQueryParamsFormGroup(resultsRoute, {
+          debounce: { search: 20 },
+          beforeWrite: resetPage,
+        }),
       );
 
       typeInto(form.controls.search, 'oakx');
@@ -1167,10 +1190,10 @@ describe('query forms', () => {
     });
 
     it("doesn't reset the page when an invalid search goes back to its URL value", async () => {
-      const { results, router } = await setup();
+      const { resultsRoute, router } = await setup();
       await router.navigateByUrl('/results?page=3');
       const { form } = TestBed.runInInjectionContext(() =>
-        createQueryParamsFormGroup(results, { beforeWrite: resetPage }),
+        createQueryParamsFormGroup(resultsRoute, { beforeWrite: resetPage }),
       );
       form.controls.search.addValidators(Validators.minLength(3));
 
@@ -1182,10 +1205,10 @@ describe('query forms', () => {
     });
 
     it('keeps the page when a search goes back to its URL value while its write runs', async () => {
-      const { results, router } = await setup();
+      const { resultsRoute, router } = await setup();
       await router.navigateByUrl('/results?search=oak&page=3');
       const { form } = TestBed.runInInjectionContext(() =>
-        createQueryParamsFormGroup(results, { beforeWrite: resetPage }),
+        createQueryParamsFormGroup(resultsRoute, { beforeWrite: resetPage }),
       );
 
       // The 'elm' write is still running. Going back to 'oak' writes the search, and the page the
@@ -1198,7 +1221,7 @@ describe('query forms', () => {
     });
 
     it('reports a throwing beforeWrite and skips the write', async () => {
-      const { results, router } = await setup();
+      const { resultsRoute, router } = await setup();
       const handleError = vi.spyOn(TestBed.inject(ErrorHandler), 'handleError');
       const failure = new Error('beforeWrite failed');
       const starts: string[] = [];
@@ -1208,7 +1231,7 @@ describe('query forms', () => {
         }
       });
       const { form } = TestBed.runInInjectionContext(() =>
-        createQueryParamsFormGroup(results, {
+        createQueryParamsFormGroup(resultsRoute, {
           beforeWrite: () => {
             throw failure;
           },
@@ -1226,9 +1249,11 @@ describe('query forms', () => {
 
   describe('failures', () => {
     it('sends errors to ErrorHandler without onWriteFailure, and keeps declines silent', async () => {
-      const { results, router } = await setup();
+      const { resultsRoute, router } = await setup();
       const handleError = vi.spyOn(TestBed.inject(ErrorHandler), 'handleError');
-      const { form } = TestBed.runInInjectionContext(() => createQueryParamsFormGroup(results));
+      const { form } = TestBed.runInInjectionContext(() =>
+        createQueryParamsFormGroup(resultsRoute),
+      );
 
       form.controls.search.setValue('first');
       await router.navigateByUrl('/results?page=2');
@@ -1248,13 +1273,13 @@ describe('query forms', () => {
     });
 
     it('sends an error that onWriteFailure throws to ErrorHandler, and write() still resolves', async () => {
-      const { results, router } = await setup(
+      const { resultsRoute, router } = await setup(
         (route) => route.queryParamMap.get('search') !== 'blocked',
       );
       const handleError = vi.spyOn(TestBed.inject(ErrorHandler), 'handleError');
       const thrown = new Error('onWriteFailure failed');
       const { form, write } = TestBed.runInInjectionContext(() =>
-        createQueryParamsFormGroup(results, {
+        createQueryParamsFormGroup(resultsRoute, {
           onWriteFailure: () => {
             throw thrown;
           },
@@ -1268,11 +1293,11 @@ describe('query forms', () => {
     });
 
     it('keeps its values when its route stops showing, and reports an edit then as an error', async () => {
-      const { results, router } = await setup();
+      const { resultsRoute, router } = await setup();
       await router.navigateByUrl('/results?search=oak');
       const onWriteFailure = vi.fn();
       const { form } = TestBed.runInInjectionContext(() =>
-        createQueryParamsFormGroup(results, { onWriteFailure }),
+        createQueryParamsFormGroup(resultsRoute, { onWriteFailure }),
       );
 
       await router.navigateByUrl('/other');
@@ -1292,10 +1317,10 @@ describe('query forms', () => {
       runInInjectionContext(injector, create);
 
     it('drops an edit still waiting for its debounce when it is destroyed', async () => {
-      const { results, router } = await setup();
+      const { resultsRoute, router } = await setup();
       const injector = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
       const { form } = createIn(injector, () =>
-        createQueryParamsFormGroup(results, { debounce: { search: 20 } }),
+        createQueryParamsFormGroup(resultsRoute, { debounce: { search: 20 } }),
       );
 
       typeInto(form.controls.search, 'elm');
@@ -1306,14 +1331,14 @@ describe('query forms', () => {
     });
 
     it('lets a write that already started finish, and reports nothing after it is destroyed', async () => {
-      const { results, router } = await setup();
+      const { resultsRoute, router } = await setup();
       const injector = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
       const onWriteFailure = vi.fn();
       const { form } = createIn(injector, () =>
-        createQueryParamsFormGroup(results, { onWriteFailure }),
+        createQueryParamsFormGroup(resultsRoute, { onWriteFailure }),
       );
 
-      const write = vi.spyOn(results, 'patchQuery');
+      const write = vi.spyOn(resultsRoute, 'patchQuery');
 
       form.controls.search.setValue('elm');
       expect(write).toHaveBeenCalledWith({ search: 'elm' }, { replaceUrl: true });
@@ -1327,11 +1352,11 @@ describe('query forms', () => {
     });
 
     it('reports nothing for a write that fails after it is destroyed', async () => {
-      const { results, router } = await setup();
+      const { resultsRoute, router } = await setup();
       const injector = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
       const onWriteFailure = vi.fn();
       const { form } = createIn(injector, () =>
-        createQueryParamsFormGroup(results, { onWriteFailure }),
+        createQueryParamsFormGroup(resultsRoute, { onWriteFailure }),
       );
       await router.navigateByUrl('/other');
 
@@ -1343,7 +1368,7 @@ describe('query forms', () => {
     });
 
     it('leaves one change listener on a control that outlives its bindings', async () => {
-      const { results, router } = await setup();
+      const { resultsRoute, router } = await setup();
       const form = new FormGroup({
         search: new FormControl('', { nonNullable: true }),
         page: new FormControl(1, { nonNullable: true }),
@@ -1351,11 +1376,11 @@ describe('query forms', () => {
       const register = vi.spyOn(form.controls.search, 'registerOnChange');
       for (let visit = 0; visit < 3; visit++) {
         const injector = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
-        createIn(injector, () => bindQueryParamsToFormGroup(results, form));
+        createIn(injector, () => bindQueryParamsToFormGroup(resultsRoute, form));
         injector.destroy();
       }
       TestBed.runInInjectionContext(() =>
-        bindQueryParamsToFormGroup(results, form, { debounce: { search: 10_000 } }),
+        bindQueryParamsToFormGroup(resultsRoute, form, { debounce: { search: 10_000 } }),
       );
 
       // The binding still tells a value set by code from typing, so it writes right away.
@@ -1366,7 +1391,7 @@ describe('query forms', () => {
     });
 
     it('stops following the URL and unsubscribes from form streams when destroyed', async () => {
-      const { results, router } = await setup();
+      const { resultsRoute, router } = await setup();
       const form = new FormGroup({
         search: new FormControl('', { nonNullable: true }),
         page: new FormControl(1, { nonNullable: true }),
@@ -1377,7 +1402,7 @@ describe('query forms', () => {
         vi.spyOn(form.events, 'subscribe'),
       ];
       const injector = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
-      createIn(injector, () => bindQueryParamsToFormGroup(results, form));
+      createIn(injector, () => bindQueryParamsToFormGroup(resultsRoute, form));
 
       injector.destroy();
       await router.navigateByUrl('/results?search=after');
@@ -1392,10 +1417,10 @@ describe('query forms', () => {
     });
 
     it('keeps a debounced edit made while a clamped write runs', async () => {
-      const { results, router } = await setup();
+      const { resultsRoute, router } = await setup();
       await router.navigateByUrl('/results?page=5');
       const { form } = TestBed.runInInjectionContext(() =>
-        createQueryParamsFormGroup(results, {
+        createQueryParamsFormGroup(resultsRoute, {
           debounce: { page: 10_000 },
           beforeWrite: (patch) =>
             patch.page !== undefined ? { ...patch, page: Math.min(patch.page, 5) } : patch,
@@ -1411,10 +1436,10 @@ describe('query forms', () => {
     });
 
     it('keeps a model change made while a clamped write runs even if typing returns to the written value', async () => {
-      const { results, router } = await setup();
+      const { resultsRoute, router } = await setup();
       await router.navigateByUrl('/results?page=5');
       const { form } = TestBed.runInInjectionContext(() =>
-        createQueryParamsFormGroup(results, {
+        createQueryParamsFormGroup(resultsRoute, {
           debounce: { page: 10_000 },
           beforeWrite: (patch) =>
             patch.page !== undefined ? { ...patch, page: Math.min(patch.page, 5) } : patch,
@@ -1433,10 +1458,10 @@ describe('query forms', () => {
     });
 
     it('takes the URL value back when beforeWrite clamps a field to what the URL already has', async () => {
-      const { results, router } = await setup();
+      const { resultsRoute, router } = await setup();
       await router.navigateByUrl('/results?page=5');
       const { form } = TestBed.runInInjectionContext(() =>
-        createQueryParamsFormGroup(results, {
+        createQueryParamsFormGroup(resultsRoute, {
           beforeWrite: (patch) =>
             patch.page !== undefined ? { ...patch, page: Math.min(patch.page, 5) } : patch,
         }),
@@ -1450,10 +1475,10 @@ describe('query forms', () => {
     });
 
     it('keeps the typed value when the model changes during a write under writeOn: submit', async () => {
-      const { results, router } = await setup();
+      const { resultsRoute, router } = await setup();
       await router.navigateByUrl('/results?page=5');
       const { form, write } = TestBed.runInInjectionContext(() =>
-        createQueryParamsFormGroup(results, {
+        createQueryParamsFormGroup(resultsRoute, {
           writeOn: 'submit',
           debounce: { page: 10_000 },
           beforeWrite: (patch) =>
@@ -1474,10 +1499,10 @@ describe('query forms', () => {
     });
 
     it('takes the URL value back when a second clamped write matches the running write', async () => {
-      const { results, router } = await setup();
+      const { resultsRoute, router } = await setup();
       await router.navigateByUrl('/results?page=5');
       const { form } = TestBed.runInInjectionContext(() =>
-        createQueryParamsFormGroup(results, {
+        createQueryParamsFormGroup(resultsRoute, {
           beforeWrite: (patch) =>
             patch.page !== undefined ? { ...patch, page: Math.min(patch.page, 5) } : patch,
         }),
@@ -1492,8 +1517,10 @@ describe('query forms', () => {
     });
 
     it('takes the URL value back when a field value cannot be serialized', async () => {
-      const { results, router } = await setup();
-      const { form } = TestBed.runInInjectionContext(() => createQueryParamsFormGroup(results));
+      const { resultsRoute, router } = await setup();
+      const { form } = TestBed.runInInjectionContext(() =>
+        createQueryParamsFormGroup(resultsRoute),
+      );
 
       form.controls.page.setValue(Number.NaN);
       await elapse();
@@ -1503,9 +1530,11 @@ describe('query forms', () => {
     });
 
     it('restores a defaulted number field when cleared to null', async () => {
-      const { results, router } = await setup();
+      const { resultsRoute, router } = await setup();
       await router.navigateByUrl('/results?page=3');
-      const { form } = TestBed.runInInjectionContext(() => createQueryParamsFormGroup(results));
+      const { form } = TestBed.runInInjectionContext(() =>
+        createQueryParamsFormGroup(resultsRoute),
+      );
 
       form.controls.page.setValue(null as never);
       await elapse();

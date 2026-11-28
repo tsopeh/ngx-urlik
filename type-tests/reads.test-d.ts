@@ -80,9 +80,9 @@ describe('ifActive()', () => {
   });
 
   it('narrows to the route after a check', () => {
-    const member = MEMBER.ifActive();
-    if (member) {
-      expectTypeOf(member).toEqualTypeOf<typeof MEMBER>();
+    const memberRoute = MEMBER.ifActive();
+    if (memberRoute) {
+      expectTypeOf(memberRoute).toEqualTypeOf<typeof MEMBER>();
     }
   });
 

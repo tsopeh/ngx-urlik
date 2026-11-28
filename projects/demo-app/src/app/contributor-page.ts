@@ -73,13 +73,13 @@ export class ContributorPage {
   private readonly backendApi = inject(BackendApi);
   protected readonly links = inject(CatalogLinks);
   private readonly contributorId = computed(() => {
-    const person = this.routes.PERSON_DETAIL.ifActive();
-    if (person) {
-      return person.params().path.personId;
+    const personRoute = this.routes.PERSON_DETAIL.ifActive();
+    if (personRoute) {
+      return personRoute.params().path.personId;
     }
-    const studio = this.routes.STUDIO_DETAIL.ifActive();
-    if (studio) {
-      return studio.params().path.studioId;
+    const studioRoute = this.routes.STUDIO_DETAIL.ifActive();
+    if (studioRoute) {
+      return studioRoute.params().path.studioId;
     }
     throw new Error('ContributorPage shows only person and studio routes');
   });

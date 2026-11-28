@@ -220,12 +220,12 @@ describe('defineAppRouter with Angular route arrays', () => {
       },
     );
     const { appRouter, router } = setup(definition);
-    const season = appRouter.routes.SEASON;
+    const seasonRoute = appRouter.routes.SEASON;
 
-    await season.navigate({ path: { showId: 42, season: 2 } });
+    await seasonRoute.navigate({ path: { showId: 42, season: 2 } });
     expect(router.url).toBe('/shows/42/seasons/2');
-    expect(season.params()).toEqual({ path: { showId: 42, season: 2 }, query: {} });
-    expect(() => season.createUrlTree({ path: { showId: 42 } } as never)).toThrow(
+    expect(seasonRoute.params()).toEqual({ path: { showId: 42, season: 2 }, query: {} });
+    expect(() => seasonRoute.createUrlTree({ path: { showId: 42 } } as never)).toThrow(
       /can't write path parameter 'season': the codec didn't return a string/,
     );
   });
@@ -237,14 +237,14 @@ describe('defineAppRouter with Angular route arrays', () => {
         routes: [{ path: 'items/:id', routeName: RouteNames.ITEM, component: EmptyComponent }],
       },
     );
-    const item = setup(definition).appRouter.routes.ITEM;
+    const itemRoute = setup(definition).appRouter.routes.ITEM;
 
     // A browser reads /items/.. as /, and /items/. as /items/, even percent-encoded.
-    expect(() => item.createUrlTree({ path: { id: '..' } })).toThrow(
+    expect(() => itemRoute.createUrlTree({ path: { id: '..' } })).toThrow(
       /can't write path parameter 'id': the codec returned '\.\.'/,
     );
-    expect(() => item.createUrlTree({ path: { id: '.' } })).toThrow(/returned '\.'/);
-    expect(item.createUrlTree({ path: { id: '...' } }).toString()).toBe('/items/...');
+    expect(() => itemRoute.createUrlTree({ path: { id: '.' } })).toThrow(/returned '\.'/);
+    expect(itemRoute.createUrlTree({ path: { id: '...' } }).toString()).toBe('/items/...');
   });
 
   it('applies a codec to each placeholder in one route path', async () => {
@@ -265,11 +265,11 @@ describe('defineAppRouter with Angular route arrays', () => {
       },
     );
     const { appRouter, router } = setup(definition);
-    const season = appRouter.routes.SEASON;
+    const seasonRoute = appRouter.routes.SEASON;
 
-    await season.navigate({ path: { showId: 42, season: 3 } });
+    await seasonRoute.navigate({ path: { showId: 42, season: 3 } });
     expect(router.url).toBe('/shows/42/seasons/3');
-    expect(season.params().path).toEqual({ showId: 42, season: 3 });
+    expect(seasonRoute.params().path).toEqual({ showId: 42, season: 3 });
   });
 
   it('encodes one supplied path value as one URL segment', () => {
@@ -349,11 +349,11 @@ describe('defineAppRouter with Angular route arrays', () => {
       },
     );
     const { appRouter, router } = setup(definition);
-    const episode = appRouter.routes.EPISODE;
+    const episodeRoute = appRouter.routes.EPISODE;
 
-    await episode.navigate({ path: { showId: 8, episodeId: 5 }, query: { showId: 'latest' } });
+    await episodeRoute.navigate({ path: { showId: 8, episodeId: 5 }, query: { showId: 'latest' } });
     expect(router.url).toBe('/shows/8/episodes/5?showId=latest');
-    expect(episode.params()).toEqual({
+    expect(episodeRoute.params()).toEqual({
       path: { showId: 8, episodeId: 5 },
       query: { showId: 'latest' },
     });
@@ -692,14 +692,17 @@ describe('defineAppRouter with Angular route arrays', () => {
         defaultQueryParamsHandling: 'merge',
       }),
     );
-    const member = appRouter.routes.MEMBER;
+    const memberRoute = appRouter.routes.MEMBER;
 
     await router.navigateByUrl('/teams/3/members/4?unknown=keep');
-    expect(member.params()).toEqual({ path: { teamId: 3, memberId: 4 }, query: { search: null } });
-    expect(router.serializeUrl(member.createUrlTree({ path: { teamId: 3, memberId: 4 } }))).toBe(
-      '/teams/3/members/4',
-    );
-    await member.patchQuery({ search: 'new' });
+    expect(memberRoute.params()).toEqual({
+      path: { teamId: 3, memberId: 4 },
+      query: { search: null },
+    });
+    expect(
+      router.serializeUrl(memberRoute.createUrlTree({ path: { teamId: 3, memberId: 4 } })),
+    ).toBe('/teams/3/members/4');
+    await memberRoute.patchQuery({ search: 'new' });
     expect(router.url).toBe('/teams/3/members/4?unknown=keep&search=new');
   });
 
@@ -867,19 +870,22 @@ describe('defineAppRouter with Angular route arrays', () => {
       },
     );
     const { appRouter, router } = setup(definition);
-    const item = appRouter.routes.ITEM;
+    const itemRoute = appRouter.routes.ITEM;
     const navigateByUrl = vi.spyOn(router, 'navigateByUrl');
 
-    expect(() => item.createUrlTree({ path: { id: 'invalid' as never } })).toThrow(
+    expect(() => itemRoute.createUrlTree({ path: { id: 'invalid' as never } })).toThrow(
       /ITEM: can't write path parameter 'id': the codec didn't return a string/,
     );
-    await expect(item.navigate({ path: { id: 'invalid' as never } })).rejects.toThrow(
+    await expect(itemRoute.navigate({ path: { id: 'invalid' as never } })).rejects.toThrow(
       /can't write path parameter 'id'/,
     );
     expect(navigateByUrl).not.toHaveBeenCalled();
     expect(
       router.serializeUrl(
-        item.createUrlTree({ path: { id: 1 }, query: { search: 'invalid' as never, page: 2 } }),
+        itemRoute.createUrlTree({
+          path: { id: 1 },
+          query: { search: 'invalid' as never, page: 2 },
+        }),
       ),
     ).toBe('/items/1?page=2');
     expect(diagnostics.length).toBeGreaterThan(0);

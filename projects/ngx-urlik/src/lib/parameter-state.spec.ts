@@ -67,12 +67,12 @@ describe('parameter state', () => {
     );
     TestBed.configureTestingModule({ providers: [definition.provideAppRouter()] });
     const router = TestBed.inject(Router);
-    const items = TestBed.inject(definition.AppRouter).routes.ITEMS;
+    const itemsRoute = TestBed.inject(definition.AppRouter).routes.ITEMS;
 
     await router.navigateByUrl('/items?search=old&search=new&ids=1&ids=3,4');
-    expect(items.params().query).toEqual({ search: 'new', ids: [3, 4] });
+    expect(itemsRoute.params().query).toEqual({ search: 'new', ids: [3, 4] });
     expect(
-      router.serializeUrl(items.createUrlTree({ query: { search: 'next', ids: [5, 6] } })),
+      router.serializeUrl(itemsRoute.createUrlTree({ query: { search: 'next', ids: [5, 6] } })),
     ).toBe('/items?search=next&ids=5,6');
   });
 
@@ -94,17 +94,17 @@ describe('parameter state', () => {
     );
     TestBed.configureTestingModule({ providers: [definition.provideAppRouter()] });
     const router = TestBed.inject(Router);
-    const items = TestBed.inject(definition.AppRouter).routes.ITEMS;
+    const itemsRoute = TestBed.inject(definition.AppRouter).routes.ITEMS;
     await router.navigateByUrl('/items');
-    expect(items.params().query.tags).toEqual(['new']);
+    expect(itemsRoute.params().query.tags).toEqual(['new']);
 
-    await items.patchQuery({ tags: [] });
+    await itemsRoute.patchQuery({ tags: [] });
     expect(router.url).toBe('/items?tags=');
-    expect(items.params().query.tags).toEqual([]);
+    expect(itemsRoute.params().query.tags).toEqual([]);
 
-    await items.patchQuery({ tags: ['red, green', 'blue'] });
+    await itemsRoute.patchQuery({ tags: ['red, green', 'blue'] });
     expect(router.url).toBe('/items?tags=red%5C,%20green,blue');
-    expect(items.params().query.tags).toEqual(['red, green', 'blue']);
+    expect(itemsRoute.params().query.tags).toEqual(['red, green', 'blue']);
   });
 
   it('uses the fallback for a malformed array and reports the field', async () => {
@@ -127,10 +127,10 @@ describe('parameter state', () => {
     );
     TestBed.configureTestingModule({ providers: [definition.provideAppRouter()] });
     const router = TestBed.inject(Router);
-    const items = TestBed.inject(definition.AppRouter).routes.ITEMS;
+    const itemsRoute = TestBed.inject(definition.AppRouter).routes.ITEMS;
 
     await router.navigateByUrl('/items?ids=1,x');
-    expect(items.params().query.ids).toEqual([]);
+    expect(itemsRoute.params().query.ids).toEqual([]);
     expect(diagnostics).toEqual([
       expect.objectContaining({
         route: 'ITEMS',
@@ -167,11 +167,13 @@ describe('parameter state', () => {
     );
     TestBed.configureTestingModule({ providers: [definition.provideAppRouter()] });
     const router = TestBed.inject(Router);
-    const items = TestBed.inject(definition.AppRouter).routes.ITEMS;
+    const itemsRoute = TestBed.inject(definition.AppRouter).routes.ITEMS;
 
     await router.navigateByUrl('/items?search=x');
-    expect(items.params().query.search).toBeNull();
-    expect(router.serializeUrl(items.createUrlTree({ query: { search: 'y' } }))).toBe('/items');
+    expect(itemsRoute.params().query.search).toBeNull();
+    expect(router.serializeUrl(itemsRoute.createUrlTree({ query: { search: 'y' } }))).toBe(
+      '/items',
+    );
     expect(diagnostics).toEqual([
       expect.objectContaining({ code: 'PARAM_DESERIALIZE_FAILED', cause: failure }),
       expect.objectContaining({ code: 'PARAM_SERIALIZE_FAILED', cause: failure }),
@@ -198,13 +200,15 @@ describe('parameter state', () => {
       providers: [definition.provideAppRouter()],
     });
     const router = TestBed.inject(Router);
-    const items = TestBed.inject(definition.AppRouter).routes.ITEMS;
+    const itemsRoute = TestBed.inject(definition.AppRouter).routes.ITEMS;
 
     await router.navigateByUrl('/items');
-    expect(items.params().query.locale).toBe('en');
-    expect(router.serializeUrl(items.createUrlTree({ query: { locale: 'en' } }))).toBe('/items');
+    expect(itemsRoute.params().query.locale).toBe('en');
+    expect(router.serializeUrl(itemsRoute.createUrlTree({ query: { locale: 'en' } }))).toBe(
+      '/items',
+    );
     await router.navigateByUrl('/items?locale=fr');
-    expect(items.params().query.locale).toBe('fr');
+    expect(itemsRoute.params().query.locale).toBe('fr');
   });
 
   it('leaves out a query value passed as undefined, without a diagnostic', () => {
@@ -225,10 +229,12 @@ describe('parameter state', () => {
     );
     TestBed.configureTestingModule({ providers: [definition.provideAppRouter()] });
     const router = TestBed.inject(Router);
-    const items = TestBed.inject(definition.AppRouter).routes.ITEMS;
+    const itemsRoute = TestBed.inject(definition.AppRouter).routes.ITEMS;
     const saved: number | undefined = undefined;
 
-    expect(router.serializeUrl(items.createUrlTree({ query: { pageSize: saved } }))).toBe('/items');
+    expect(router.serializeUrl(itemsRoute.createUrlTree({ query: { pageSize: saved } }))).toBe(
+      '/items',
+    );
     expect(diagnostics).toEqual([]);
   });
 
@@ -264,18 +270,18 @@ describe('parameter state', () => {
     );
     TestBed.configureTestingModule({ providers: [definition.provideAppRouter()] });
     const router = TestBed.inject(Router);
-    const items = TestBed.inject(definition.AppRouter).routes.ITEMS;
+    const itemsRoute = TestBed.inject(definition.AppRouter).routes.ITEMS;
 
-    const link = items.createUrlTree({ query: { from: new Day('2026-01-01') } });
+    const link = itemsRoute.createUrlTree({ query: { from: new Day('2026-01-01') } });
     expect(router.serializeUrl(link)).toBe('/items');
     await router.navigateByUrl('/items?from=2026-02-01&search=elm');
-    const first = items.params();
+    const first = itemsRoute.params();
     await router.navigateByUrl('/items?search=elm&from=2026-02-01');
-    expect(items.params()).toBe(first);
+    expect(itemsRoute.params()).toBe(first);
     await router.navigateByUrl('/items?from=2026-02-01&search=oak');
-    expect(items.params().query.from).toBe(first.query.from);
+    expect(itemsRoute.params().query.from).toBe(first.query.from);
     await router.navigateByUrl('/items?from=2026-03-01&search=elm');
-    expect(String(items.params().query.from)).toBe('2026-03-01');
+    expect(String(itemsRoute.params().query.from)).toBe('2026-03-01');
   });
 
   it('reports an unserializable query default once', () => {
@@ -296,12 +302,12 @@ describe('parameter state', () => {
     );
     TestBed.configureTestingModule({ providers: [definition.provideAppRouter()] });
     const router = TestBed.inject(Router);
-    const items = TestBed.inject(definition.AppRouter).routes.ITEMS;
+    const itemsRoute = TestBed.inject(definition.AppRouter).routes.ITEMS;
 
-    expect(router.serializeUrl(items.createUrlTree({ query: { minRating: 4 } }))).toBe(
+    expect(router.serializeUrl(itemsRoute.createUrlTree({ query: { minRating: 4 } }))).toBe(
       '/items?minRating=4',
     );
-    expect(router.serializeUrl(items.createUrlTree({ query: { minRating: 5 } }))).toBe(
+    expect(router.serializeUrl(itemsRoute.createUrlTree({ query: { minRating: 5 } }))).toBe(
       '/items?minRating=5',
     );
     expect(diagnostics).toEqual([

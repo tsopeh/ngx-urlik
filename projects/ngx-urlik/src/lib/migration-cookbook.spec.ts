@@ -88,14 +88,14 @@ describe('moving an app over', () => {
       },
     );
     const { appRouter, router } = setup(definition);
-    const catalog = appRouter.routes.CATALOG;
+    const catalogRoute = appRouter.routes.CATALOG;
 
     expect(Object.keys(appRouter.routes)).toEqual(['CATALOG']);
     expect(router.config[1]).toMatchObject({ path: 'catalog', title: 'Catalog' });
     expect('routeName' in router.config[1]).toBe(false);
-    expect(router.serializeUrl(catalog.createUrlTree())).toBe('/catalog');
-    expect(await catalog.navigate()).toBe(true);
-    expect(catalog.params()).toEqual({ path: {}, query: {} });
+    expect(router.serializeUrl(catalogRoute.createUrlTree())).toBe('/catalog');
+    expect(await catalogRoute.navigate()).toBe(true);
+    expect(catalogRoute.params()).toEqual({ path: {}, query: {} });
   });
 
   // The parent has no name, and MEMBER still reads its teamId as a number.
@@ -119,14 +119,14 @@ describe('moving an app over', () => {
       definition,
       withRouterConfig({ paramsInheritanceStrategy: 'emptyOnly' }),
     );
-    const member = appRouter.routes.MEMBER;
+    const memberRoute = appRouter.routes.MEMBER;
 
     expect(Object.keys(appRouter.routes)).toEqual(['MEMBER']);
-    expect(await member.navigate({ path: { teamId: 4, memberId: 'alice' } })).toBe(true);
+    expect(await memberRoute.navigate({ path: { teamId: 4, memberId: 'alice' } })).toBe(true);
     expect(router.url).toBe('/teams/4/members/alice');
-    expect(member.params().path).toEqual({ teamId: 4, memberId: 'alice' });
-    member.params().path.teamId satisfies number;
-    member.params().path.memberId satisfies string;
+    expect(memberRoute.params().path).toEqual({ teamId: 4, memberId: 'alice' });
+    memberRoute.params().path.teamId satisfies number;
+    memberRoute.params().path.memberId satisfies string;
   });
 
   // A link holds only what you pass. A patch changes its own fields and keeps `unknown=keep`.
@@ -158,18 +158,20 @@ describe('moving an app over', () => {
       definition,
       withRouterConfig({ defaultQueryParamsHandling: 'merge' }),
     );
-    const members = appRouter.routes.MEMBERS;
+    const membersRoute = appRouter.routes.MEMBERS;
 
     await router.navigateByUrl('/teams/7/members?unknown=keep&id=campaign&tags=a,b');
-    expect(members.params()).toEqual({
+    expect(membersRoute.params()).toEqual({
       path: { id: 7 },
       query: { id: 'campaign', search: '', tags: ['a', 'b'] },
     });
     expect(
-      router.serializeUrl(members.createUrlTree({ path: { id: 7 }, query: { search: 'new' } })),
+      router.serializeUrl(
+        membersRoute.createUrlTree({ path: { id: 7 }, query: { search: 'new' } }),
+      ),
     ).toBe('/teams/7/members?search=new');
 
-    expect(await members.patchQuery({ search: 'new' })).toBe(true);
+    expect(await membersRoute.patchQuery({ search: 'new' })).toBe(true);
     expect(router.parseUrl(router.url).queryParams).toEqual({
       unknown: 'keep',
       id: 'campaign',

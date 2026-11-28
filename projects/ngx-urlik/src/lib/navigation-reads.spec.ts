@@ -86,8 +86,8 @@ describe('reads during navigation', () => {
         {
           provide: Reader,
           useFactory: () => {
-            const item = inject(definition.AppRouter).routes.ITEM;
-            return () => item.params().path.id;
+            const itemRoute = inject(definition.AppRouter).routes.ITEM;
+            return () => itemRoute.params().path.id;
           },
         },
       ],
@@ -109,8 +109,8 @@ describe('reads during navigation', () => {
         {
           provide: Reader,
           useFactory: () => {
-            const item = inject(definition.AppRouter).routes.ITEM;
-            return () => item.params().path.id;
+            const itemRoute = inject(definition.AppRouter).routes.ITEM;
+            return () => itemRoute.params().path.id;
           },
         },
       ],
@@ -196,20 +196,20 @@ describe('reads during navigation', () => {
         {
           provide: Reader,
           useFactory: () => {
-            const item = inject(definition.AppRouter).routes.ITEM;
-            return () => options.read(item);
+            const itemRoute = inject(definition.AppRouter).routes.ITEM;
+            return () => options.read(itemRoute);
           },
         },
       ],
     });
     const harness = await RouterTestingHarness.create();
-    const item = TestBed.inject(definition.AppRouter).routes.ITEM;
-    return { harness, item };
+    const itemRoute = TestBed.inject(definition.AppRouter).routes.ITEM;
+    return { harness, itemRoute };
   }
 
   it('reuses cached values and reports decode failures once across lagging reads', async () => {
     const diagnostics: string[] = [];
-    const { harness, item } = await setupLaggingItem({
+    const { harness, itemRoute } = await setupLaggingItem({
       diagnostics,
       read: (route) => {
         const first = route.params().query;
@@ -219,20 +219,20 @@ describe('reads during navigation', () => {
     });
 
     await harness.navigateByUrl('/items/1?tags=x,y');
-    const beforeNav = item.params().query.tags;
+    const beforeNav = itemRoute.params().query.tags;
     seen.length = 0;
 
     await harness.navigateByUrl('/items/2?tags=x,y&minRating=bad');
     const duringLag = seen[0] as { first: readonly string[]; second: readonly string[] };
     expect(duringLag.first).toBe(beforeNav);
     expect(duringLag.second).toBe(beforeNav);
-    expect(item.params().query.tags).toBe(beforeNav);
+    expect(itemRoute.params().query.tags).toBe(beforeNav);
     expect(diagnostics).toEqual(['PARAM_DESERIALIZE_FAILED']);
   });
 
   it('preserves value identity when a lagging navigation rolls back', async () => {
     let failNext = false;
-    const { harness, item } = await setupLaggingItem({
+    const { harness, itemRoute } = await setupLaggingItem({
       read: (route) => {
         const tags = route.params().query.tags;
         if (failNext) {
@@ -243,22 +243,22 @@ describe('reads during navigation', () => {
     });
 
     await harness.navigateByUrl('/items/1?tags=a,b');
-    const beforeRollback = item.params().query.tags;
+    const beforeRollback = itemRoute.params().query.tags;
 
     failNext = true;
     await expect(harness.navigateByUrl('/items/2?tags=c,d')).rejects.toThrow('activation failed');
     failNext = false;
 
-    expect(item.params().query.tags).toBe(beforeRollback);
+    expect(itemRoute.params().query.tags).toBe(beforeRollback);
     // Navigating again with the same tags reads from ValueCache, confirming rollback didn't overwrite it.
     await harness.navigateByUrl('/items/3?tags=a,b');
-    expect(item.params().query.tags).toBe(beforeRollback);
+    expect(itemRoute.params().query.tags).toBe(beforeRollback);
   });
 
   it('preserves value identity when a lagging navigation rolls back after an unread NavigationEnd', async () => {
     let readInConstructor = false;
     let failInConstructor = false;
-    const { harness, item } = await setupLaggingItem({
+    const { harness, itemRoute } = await setupLaggingItem({
       component: SilentItem,
       read: (route) => {
         const tags = readInConstructor ? route.params().query.tags : null;
@@ -270,54 +270,54 @@ describe('reads during navigation', () => {
     });
 
     await harness.navigateByUrl('/items/1?tags=a,b');
-    const beforeNav = item.params().query.tags;
+    const beforeNav = itemRoute.params().query.tags;
 
-    // Move to /items/2 with the same tags without reading item.params() after NavigationEnd.
+    // Move to /items/2 with the same tags without reading itemRoute.params() after NavigationEnd.
     await harness.navigateByUrl('/items/2?tags=a,b');
 
-    // Start /items/3 whose component reads item.params() in its constructor and throws,
+    // Start /items/3 whose component reads itemRoute.params() in its constructor and throws,
     // rolling Angular back to /items/2.
     readInConstructor = true;
     failInConstructor = true;
     await expect(harness.navigateByUrl('/items/3?tags=c,d')).rejects.toThrow('activation failed');
     failInConstructor = false;
 
-    expect(item.params().query.tags).toBe(beforeNav);
+    expect(itemRoute.params().query.tags).toBe(beforeNav);
   });
 
   it('keeps values read during activation when a later navigation is cancelled', async () => {
     let allow = true;
     let readInConstructor = false;
-    const { harness, item } = await setupLaggingItem({
+    const { harness, itemRoute } = await setupLaggingItem({
       component: SilentItem,
       canActivate: () => allow,
       read: (route) => (readInConstructor ? route.params().query.tags : null),
     });
 
     await harness.navigateByUrl('/items/0?tags=x');
-    expect(item.params().query.tags).toEqual(['x']);
+    expect(itemRoute.params().query.tags).toEqual(['x']);
     seen.length = 0;
 
     readInConstructor = true;
     await harness.navigateByUrl('/items/1?tags=a,b');
     const duringActivation = seen[0] as readonly string[];
 
-    // Nothing reads item.params() after NavigationEnd; cancel a later navigation instead.
+    // Nothing reads itemRoute.params() after NavigationEnd; cancel a later navigation instead.
     allow = false;
     await harness.navigateByUrl('/items/2?tags=z');
 
-    expect(item.params().query.tags).toBe(duringActivation);
+    expect(itemRoute.params().query.tags).toBe(duringActivation);
   });
 
   it('returns the activation array across a second navigation without an intervening read', async () => {
     let readInConstructor = false;
-    const { harness, item } = await setupLaggingItem({
+    const { harness, itemRoute } = await setupLaggingItem({
       component: SilentItem,
       read: (route) => (readInConstructor ? route.params().query.tags : null),
     });
 
     await harness.navigateByUrl('/items/0?tags=x');
-    expect(item.params().query.tags).toEqual(['x']);
+    expect(itemRoute.params().query.tags).toEqual(['x']);
     seen.length = 0;
 
     readInConstructor = true;
@@ -328,12 +328,12 @@ describe('reads during navigation', () => {
     const second = seen[1] as readonly string[];
 
     expect(second).toBe(first);
-    expect(item.params().query.tags).toBe(first);
+    expect(itemRoute.params().query.tags).toBe(first);
   });
 
   it('returns the activation array when another signal reads during the next activation', async () => {
     let mode: 'none' | 'params' | 'ifActive' = 'none';
-    const { harness, item } = await setupLaggingItem({
+    const { harness, itemRoute } = await setupLaggingItem({
       component: SilentItem,
       read: (route) =>
         mode === 'params'
@@ -344,7 +344,7 @@ describe('reads during navigation', () => {
     });
 
     await harness.navigateByUrl('/items/0?tags=x');
-    expect(item.params().query.tags).toEqual(['x']);
+    expect(itemRoute.params().query.tags).toEqual(['x']);
     seen.length = 0;
 
     mode = 'params';
@@ -354,23 +354,23 @@ describe('reads during navigation', () => {
     mode = 'ifActive';
     await harness.navigateByUrl('/items/2?tags=a,b');
 
-    expect(item.params().query.tags).toBe(first);
+    expect(itemRoute.params().query.tags).toBe(first);
   });
 
   it('preserves top-level params() identity across activation and NavigationEnd when URL text is unchanged', async () => {
     let readCurrent: () => unknown = () => null;
-    const { harness, item } = await setupLaggingItem({
+    const { harness, itemRoute } = await setupLaggingItem({
       component: SilentItem,
       read: () => readCurrent(),
     });
 
     await harness.navigateByUrl('/items/1?tags=a,b');
-    const before = item.params();
+    const before = itemRoute.params();
 
     let runs = 0;
     const derived = computed(() => {
       runs++;
-      return item.params();
+      return itemRoute.params();
     });
     // First read of `derived` happens during activation while URL text of declared params stays the same.
     readCurrent = derived;
@@ -382,14 +382,14 @@ describe('reads during navigation', () => {
 
     expect(duringActivation).toBe(before);
     expect(after).toBe(before);
-    expect(item.params()).toBe(before);
+    expect(itemRoute.params()).toBe(before);
     expect(runs).toBe(1);
   });
 
   it('recomputes a computed after a cancelled activation following an unread NavigationEnd', async () => {
     let fail = false;
     let readCurrent: () => unknown = () => null;
-    const { harness, item } = await setupLaggingItem({
+    const { harness, itemRoute } = await setupLaggingItem({
       component: SilentItem,
       read: () => {
         const value = readCurrent();
@@ -401,7 +401,7 @@ describe('reads during navigation', () => {
     });
 
     await harness.navigateByUrl('/items/0?tags=x');
-    const derived = computed(() => item.params().query.tags);
+    const derived = computed(() => itemRoute.params().query.tags);
     expect(derived()).toEqual(['x']);
 
     // Commit /items/1 without reading `derived`.
@@ -418,7 +418,7 @@ describe('reads during navigation', () => {
 
   it("doesn't rerun a dirty computed after activation and NavigationEnd when the URL text matches", async () => {
     let readCurrent: () => unknown = () => null;
-    const { harness, item } = await setupLaggingItem({
+    const { harness, itemRoute } = await setupLaggingItem({
       component: SilentItem,
       read: () => readCurrent(),
     });
@@ -427,7 +427,7 @@ describe('reads during navigation', () => {
     let runs = 0;
     const derived = computed(() => {
       runs++;
-      return item.params();
+      return itemRoute.params();
     });
     const before = derived();
     expect(runs).toBe(1);

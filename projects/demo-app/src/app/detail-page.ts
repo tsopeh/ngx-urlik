@@ -184,22 +184,22 @@ export class DetailPage {
 
   // One page serves four routes, so it narrows the active route once into a discriminated union.
   private readonly activeRoute = computed(() => {
-    const movie = this.routes.MOVIE_DETAIL.ifActive();
-    if (movie) {
-      return { route: 'movie' as const, movieId: movie.params().path.movieId };
+    const movieRoute = this.routes.MOVIE_DETAIL.ifActive();
+    if (movieRoute) {
+      return { route: 'movie' as const, movieId: movieRoute.params().path.movieId };
     }
-    const show = this.routes.SHOW_DETAIL.ifActive();
-    if (show) {
-      return { route: 'show' as const, showId: show.params().path.showId };
+    const showRoute = this.routes.SHOW_DETAIL.ifActive();
+    if (showRoute) {
+      return { route: 'show' as const, showId: showRoute.params().path.showId };
     }
-    const season = this.routes.SEASON_DETAIL.ifActive();
-    if (season) {
-      const { showId, seasonNumber } = season.params().path;
+    const seasonRoute = this.routes.SEASON_DETAIL.ifActive();
+    if (seasonRoute) {
+      const { showId, seasonNumber } = seasonRoute.params().path;
       return { route: 'season' as const, showId, seasonNumber };
     }
-    const episode = this.routes.EPISODE_DETAIL.ifActive();
-    if (episode) {
-      const { showId, seasonNumber, episodeNumber } = episode.params().path;
+    const episodeRoute = this.routes.EPISODE_DETAIL.ifActive();
+    if (episodeRoute) {
+      const { showId, seasonNumber, episodeNumber } = episodeRoute.params().path;
       return { route: 'episode' as const, showId, seasonNumber, episodeNumber };
     }
     throw new Error('DetailPage shows only movie, show, season, and episode routes');

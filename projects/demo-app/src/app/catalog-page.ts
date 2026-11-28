@@ -119,8 +119,8 @@ export class CatalogPage {
   private readonly preferences = inject(Preferences);
   protected readonly links = inject(CatalogLinks);
   private readonly log = inject(EventLog);
-  private readonly route = this.routes.BROWSE;
-  protected readonly binding = createQueryParamsSignalForm(this.route, {
+  private readonly browseRoute = this.routes.BROWSE;
+  protected readonly binding = createQueryParamsSignalForm(this.browseRoute, {
     schema: (fields) => debounce(fields.search, 300),
     // Any change other than the page itself starts from the first page, in the same navigation.
     beforeWrite: this.log.formWrite('Catalog form', (patch) => {
@@ -129,15 +129,15 @@ export class CatalogPage {
     }),
   });
   private readonly catalog = computed(() => {
-    const episodes = this.routes.EPISODES.ifActive();
-    if (episodes) {
-      const { showId, seasonNumber } = episodes.params().path;
+    const episodesRoute = this.routes.EPISODES.ifActive();
+    if (episodesRoute) {
+      const { showId, seasonNumber } = episodesRoute.params().path;
       return { route: 'episodes', showId, seasonNumber } as const;
     }
     return { route: this.routes.SHOWS.ifActive() ? 'shows' : 'movies' } as const;
   });
   protected readonly genres = ['Drama', 'Comedy', 'Science fiction', 'Mystery'];
-  protected readonly query = computed(() => this.route.params().query);
+  protected readonly query = computed(() => this.browseRoute.params().query);
   protected readonly pageSize = computed(() =>
     this.preferences.pageSize(this.binding.model().pageSize),
   );
