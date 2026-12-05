@@ -271,12 +271,25 @@ Say the page is on `?minRating=4`, and two patches start in the same tick: `{ se
 `{ minRating: 2 }`. The second starts from the first one's destination, so the URL ends at
 `?search=elm&minRating=2`.
 
+A query write doesn't leave the route, so a patch without `state` writes the current history entry's
+`history.state` again. Angular builds an entry's state only from the navigation's `state` option.
+Without this, a filter change would remove a back link that the previous page passed in `state`. A
+pushed entry gets the state too, because the app's own back button still needs the link there. The
+patch reads the state from the history entry through `Location.getState()` and removes the keys
+Angular adds to every entry. Angular's last navigation has the state too, but it misses state the
+app wrote into the entry itself, like a scroll position, and it has the state of a
+`skipLocationChange` navigation that never reached the entry. A patch made while another runs
+writes that patch's state.
+
 **Cost:** this is stricter than Angular's `queryParamsHandling: 'merge'`, which merges with the
 current URL. A guard sees the query parameters of every patch the latest one includes. So a patch it
 would accept alone can be declined along with one it wouldn't. A write that starts while the user
 navigates doesn't happen at all. The form sends the query parameter again with its next write. A
 debounced form field still writes after the user presses Back, if Back left its query parameter
-alone.
+alone. A one-time flag in `history.state`, like `{ justCreated: true }`, is copied into every entry
+a query write adds, so Back to any of those entries reads the flag again. The library removes
+Angular's keys by name, `navigationId`, `ɵrouterPageId`, and `ɵrouterUrl`, so a new Angular key
+would be copied until the library adds it.
 
 ## Keep drafts in the form, and what's written in the URL
 
@@ -348,7 +361,10 @@ another field never replaces what the user is typing. The binding reads through 
 through `patchQuery()`, and reads defaults, URL-text equality, and active-route state from the route
 through an internal helper. A patch that wouldn't change the URL resolves `true` without navigating,
 so `false` always means the write didn't happen. Writes replace the history entry by default, so
-Back doesn't step through each keystroke.
+Back doesn't step through each keystroke. Form bindings have no app-wide default for `replaceUrl`.
+Each binding passes its own, so a form that adds history entries says so where it's created. One
+default for the whole app would change every form at once, including forms whose authors chose the
+default on purpose. An app that wants another default wraps the binding function in its own.
 
 **Cost:** forms bind only query parameters, as flat controls. Nested groups and `FormArray` aren't
 supported. Failed writes are reported, not retried. Debounce is set differently in the two form

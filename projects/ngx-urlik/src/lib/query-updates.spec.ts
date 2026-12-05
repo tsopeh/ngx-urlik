@@ -1,6 +1,7 @@
+import { Location } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { CanActivateFn, NavigationStart, Router } from '@angular/router';
+import { CanActivateFn, NavigationEnd, NavigationStart, Router } from '@angular/router';
 import { defineAppRouter } from './app-router';
 import { numberCodec, queryParam, stringCodec } from './params';
 
@@ -143,6 +144,146 @@ describe('query writes', () => {
 
     expect(await Promise.all([away, patch])).toEqual([true, false]);
     expect(router.url).toBe('/results?search=oak');
+  });
+
+  // A query write stays on the same route, so it writes the history entry's state, like a back
+  // link, into the entry it writes, unless the write passes its own.
+  it('writes the history state into the entry a replacing write leaves', async () => {
+    const { appRouter, router } = setup();
+    await router.navigateByUrl('/results', { state: { backUrl: '/other' } });
+
+    await appRouter.routes.RESULTS.patchQuery({ search: 'elm' }, { replaceUrl: true });
+
+    expect(router.url).toBe('/results?search=elm');
+    expect(TestBed.inject(Location).getState()).toEqual(
+      expect.objectContaining({ backUrl: '/other' }),
+    );
+  });
+
+  it('copies the history state into the entry a write adds', async () => {
+    const { appRouter, router } = setup();
+    await router.navigateByUrl('/results', { state: { backUrl: '/other' } });
+
+    await appRouter.routes.RESULTS.patchQuery({ search: 'elm' });
+    await appRouter.routes.RESULTS.patchQuery({ search: 'oak' });
+
+    expect(router.url).toBe('/results?search=oak');
+    expect(TestBed.inject(Location).getState()).toEqual(
+      expect.objectContaining({ backUrl: '/other' }),
+    );
+  });
+
+  it('copies state the app wrote into the current entry', async () => {
+    const { appRouter, router } = setup();
+    const location = TestBed.inject(Location);
+    await router.navigateByUrl('/results', { state: { backUrl: '/other' } });
+    location.replaceState('/results', '', { ...(location.getState() as object), scrollTop: 120 });
+
+    await appRouter.routes.RESULTS.patchQuery({ search: 'elm' });
+
+    expect(location.getState()).toEqual(
+      expect.objectContaining({ backUrl: '/other', scrollTop: 120 }),
+    );
+  });
+
+  it('copies the state of the entry that Back returns to', async () => {
+    const { appRouter, router } = setup();
+    const location = TestBed.inject(Location);
+    router.setUpLocationChangeListener();
+    await router.navigateByUrl('/results', { state: { backUrl: '/other' } });
+    await router.navigateByUrl('/other', { state: { backUrl: '/results' } });
+
+    const returned = new Promise<void>((resolve) => {
+      const subscription = router.events.subscribe((event) => {
+        if (event instanceof NavigationEnd) {
+          subscription.unsubscribe();
+          resolve();
+        }
+      });
+    });
+    location.back();
+    await returned;
+    await appRouter.routes.RESULTS.patchQuery({ search: 'elm' });
+
+    expect(router.url).toBe('/results?search=elm');
+    expect(location.getState()).toEqual(expect.objectContaining({ backUrl: '/other' }));
+  });
+
+  it('copies the state of the entry the app starts on, as after a reload', async () => {
+    const { appRouter, router } = setup();
+    const location = TestBed.inject(Location);
+    location.replaceState('/results', '', { backUrl: '/other' });
+
+    router.initialNavigation();
+    await new Promise<void>((resolve) => {
+      const subscription = router.events.subscribe((event) => {
+        if (event instanceof NavigationEnd) {
+          subscription.unsubscribe();
+          resolve();
+        }
+      });
+    });
+    await appRouter.routes.RESULTS.patchQuery({ search: 'elm' });
+
+    expect(router.url).toBe('/results?search=elm');
+    expect(location.getState()).toEqual(expect.objectContaining({ backUrl: '/other' }));
+  });
+
+  it('writes the state a patch passes in place of the current one', async () => {
+    const { appRouter, router } = setup();
+    await router.navigateByUrl('/results', { state: { backUrl: '/other' } });
+
+    await appRouter.routes.RESULTS.patchQuery({ search: 'elm' }, { state: { from: 'sidebar' } });
+    const replaced = TestBed.inject(Location).getState();
+    await appRouter.routes.RESULTS.patchQuery({ search: 'oak' }, { state: {} });
+    const cleared = TestBed.inject(Location).getState();
+
+    expect(replaced).toEqual(expect.objectContaining({ from: 'sidebar' }));
+    expect(replaced).not.toHaveProperty('backUrl');
+    expect(cleared).not.toHaveProperty('from');
+    expect(cleared).not.toHaveProperty('backUrl');
+  });
+
+  it("writes the running patch's state when a later patch passes none", async () => {
+    const { appRouter, router } = setup();
+    await router.navigateByUrl('/results', { state: { backUrl: '/other' } });
+
+    const first = appRouter.routes.RESULTS.patchQuery(
+      { search: 'elm' },
+      { state: { from: 'sidebar' } },
+    );
+    const second = appRouter.routes.ROOT.patchQuery({ locale: 'fr' });
+    await Promise.all([first, second]);
+
+    expect(router.url).toBe('/results?search=elm&locale=fr');
+    expect(TestBed.inject(Location).getState()).toEqual(
+      expect.objectContaining({ from: 'sidebar' }),
+    );
+    expect(TestBed.inject(Location).getState()).not.toHaveProperty('backUrl');
+  });
+
+  it('keeps state cleared when a running patch passed {} and a later patch passes none', async () => {
+    const { appRouter, router } = setup();
+    await router.navigateByUrl('/results', { state: { backUrl: '/other' } });
+
+    const first = appRouter.routes.RESULTS.patchQuery({ search: 'elm' }, { state: {} });
+    const second = appRouter.routes.ROOT.patchQuery({ locale: 'fr' });
+    await Promise.all([first, second]);
+
+    expect(router.url).toBe('/results?search=elm&locale=fr');
+    expect(TestBed.inject(Location).getState()).not.toHaveProperty('backUrl');
+  });
+
+  it('ignores a non-object or array history.state instead of copying index keys', async () => {
+    const { appRouter, router } = setup();
+    const location = TestBed.inject(Location);
+    await router.navigateByUrl('/results');
+    location.replaceState('/results', '', ['not-a-record']);
+
+    await appRouter.routes.RESULTS.patchQuery({ search: 'elm' });
+
+    expect(router.url).toBe('/results?search=elm');
+    expect(location.getState()).not.toHaveProperty('0');
   });
 
   it("passes navigation options through to Angular's router", async () => {

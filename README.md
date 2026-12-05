@@ -32,7 +32,7 @@ export const { AppRouter, provideAppRouter } = defineAppRouter(RouteNames, {
     },
   ],
 });
-``` 
+```
 
 Read those typed parameters in the feature page and bind a form directly to the query:
 
@@ -342,7 +342,8 @@ await studioRoute.patchQuery({ search: 'elm', minRating: 0 });
 // -> /studios/7?sort=new&search=elm  (minRating removed because 0 is its default)
 ```
 
-- **Merges concurrent patches.** Calling `patchQuery({ search: 'elm' })` followed immediately by `patchQuery({ minRating: 4.5 })` cancels the first navigation and runs one combined navigation. The later patch wins on shared keys and supplies options like `state`. The first patch's promise resolves with the second navigation's result, so a guard decline resolves both to `false`. If either patch adds a history entry, the combined navigation preserves it. A patch ending at the same URL as a running patch resolves with that running patch's promise without changing its options. A no-op patch resolves `true` without navigating.
+- **Merges concurrent patches.** Calling `patchQuery({ search: 'elm' })` followed immediately by `patchQuery({ minRating: 4.5 })` cancels the first navigation and runs one combined navigation. The later patch wins on shared keys, and the combined navigation uses the later patch's options, except that a later patch without `state` copies the running patch's `state`. The first patch's promise resolves with the second navigation's result, so a guard decline resolves both to `false`. If either patch adds a history entry, the combined navigation preserves it. A patch ending at the same URL as a running patch resolves with that running patch's promise without changing its options. A no-op patch resolves `true` without navigating.
+- **Copies `history.state`.** Angular Router builds each navigation's `history.state` only from `options.state`, so omitting `state` on a query write wipes custom keys. When `patchQuery()` receives no `options.state`, it reads the current history entry with `Location.getState()`, removes Angular's router keys, and passes the remaining keys to Angular's navigation on both replaced (`replaceUrl: true`) and pushed (`replaceUrl: false`) entries. State from `navigate(..., { state })`, state written directly to the entry with `Location.replaceState()`, and state restored by Back or a reload all survive query and form writes. After navigating to `/b` with `{ state: { backUrl: '/a' } }`, `history.state.backUrl` still reads `'/a'` after any number of query or form writes on `/b`. Pass `{ state: { ... } }` to replace the user keys, or `{ state: {} }` to clear them when the patch navigates.
 - **Yields to user navigation.** If a link click, `navigate()`, or Back is already running, `patchQuery()` resolves `false` instead of cancelling where the user chose to go. That way a debounced form write firing mid-navigation never traps the user on the old page.
 
 | Outcome                                                           | Returned promise |
@@ -566,6 +567,7 @@ type StudioQuery = QueryParamsOf<Routes['STUDIO']>; // { search: string; minRati
 | Writing global parameters or reading fragments as signals           | Write through a route; read fragments via `escapeHatch`                  |
 | Typed relative navigation                                           | Use `appRouter.escapeHatch`                                              |
 | Remembering values across visits                                    | Save and restore with [`globalParams()`](#read-on-any-page-globalparams) |
+| An app-wide default for form `replaceUrl`                           | Pass `replaceUrl` to each binding, or wrap the binding in a function     |
 
 ## Coding agents
 

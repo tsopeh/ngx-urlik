@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import {
   Component,
   computed,
@@ -120,6 +121,24 @@ describe('query forms', () => {
     expect(router.url).toBe('/results?search=new&campaign=summer');
     expect(starts).toEqual(['/results?search=new&campaign=summer']);
     expect(form.getRawValue()).toEqual({ search: 'new', page: 1 });
+  });
+
+  it("writes the current history.state into each form write's entry", async () => {
+    const { resultsRoute, router } = await setup();
+    await router.navigateByUrl('/results?search=elm', { state: { backUrl: '/other' } });
+    const { form } = TestBed.runInInjectionContext(() =>
+      createQueryParamsFormGroup(resultsRoute, { replaceUrl: false }),
+    );
+
+    form.patchValue({ page: 2 });
+    await elapse();
+    form.patchValue({ page: 3 });
+    await elapse();
+
+    expect(router.url).toBe('/results?search=elm&page=3');
+    expect(TestBed.inject(Location).getState()).toEqual(
+      expect.objectContaining({ backUrl: '/other' }),
+    );
   });
 
   it("resets a created form group to the route's defaults", async () => {

@@ -120,9 +120,14 @@ passed in the patch, and leaves unmentioned parameters as they are. It then call
 - **A link, `navigate()`, or Back.** It resolves `false` without calling Angular.
 
 `patchQuery` tracks the running patch in a single `pendingWrite` record with its target
-`UrlTree`, serialized URL, history flag, result promise, and overtake callback. Angular keeps that
-tree as the running navigation's `initialUrl`, so a running navigation matches `pendingWrite.tree`
-only when a patch started it.
+`UrlTree`, serialized URL, history flag, `history.state`, result promise, and overtake callback.
+Angular keeps that tree as the running navigation's `initialUrl`, so a running navigation matches
+`pendingWrite.tree` only when a patch started it.
+
+Because Angular writes a history entry's state only from the navigation's `state` option,
+`patchQuery` chooses one in order: the patch's own `state`, the running patch's `state` from
+`pendingWrite`, or the current entry's state from `Location.getState()` with Angular's keys
+(`navigationId`, `ɵrouterPageId`, `ɵrouterUrl`) removed.
 
 | What happened                                              | Result                      |
 | ---------------------------------------------------------- | --------------------------- |

@@ -40,6 +40,7 @@ gives the path to it. Commit hashes point to the code for each step.
 | Nov 19, 2026    | Version 2.1.0 needs Angular 22.2.6, the first release where Signal Forms work       |
 | Nov 27, 2026    | Version 2.2.0: `patchQuery()` writes only its keys. Fields take the URL's value     |
 | Nov 28, 2026    | Version 2.3.0 ships the rewritten README, tighter agent skill, and new inspector    |
+| Dec 4, 2026     | Issue #5: query writes copy the history entry's `history.state`                     |
 
 The package version is `2.3.0`. In conversation we call the design after Nov 13 "API version 3".
 The maintainer chose `1.0.0` for the first publish on Nov 15. Version `2.0.0` follows on Nov 19,
@@ -328,6 +329,20 @@ navigation problems. The queue cost more to explain than it gained.
   included its fields. This isn't the queue: nothing waits, and the newest navigation still cancels
   the older one. The form binding now sets back fields its running write set and the new one leaves
   out. It used to send an empty patch. Clicks, `navigate()`, and Back still win over patches.
+
+- **Query writes copy `history.state`** (Dec 4, issue #5, `1235b1e`). A migrated app passed
+  `{ state: { backUrl } }` to a page, and the first form write on that page removed it, because
+  Angular writes an entry's state only from the navigation's `state` option. The issue asked for a
+  `state` option on form bindings. The maintainer chose to fix it in `patchQuery()`, so every query
+  write copies the current history entry's state unless it passes its own, on pushes as well as
+  replaces. Vue Router copies state on replace only. A binding option would have left direct
+  `patchQuery()` calls removing the state. The first version copied the state of Angular's last
+  navigation. A review found that it missed state the app wrote into the entry, so `de12725` reads
+  the entry with `Location.getState()`.
+- **An app-wide default for form `replaceUrl`** (issue #5, declined Dec 4). The issue asked for one
+  setting that makes every form binding add history entries. Each binding passes its own
+  `replaceUrl`, so a form's history behavior is visible where the form is created. nuqs added an
+  app-wide default and warns against setting it to push.
 
 **Where it stands:** decided. Don't bring back a queue or function patches unless the maintainer
 asks.

@@ -35,7 +35,7 @@ Reference: README “Read the URL”, “Navigate and update query parameters”
 - **Guards and resolvers**: read destination values with `appRouter.paramsSnapshot(appRouter.routes.NAME, route)`.
 - **Cross-page reads and persistence**: use `appRouter.globalParams()` (or `globalParamsSnapshot()` in guards). Omit `defaultValue` on remembered query parameters so the URL distinguishes an explicit choice from a blank visit.
 - **Links and navigation**: build links with `route.createUrlTree({ path, query })` or `route.navigate(...)`. Spread `...route.params().query` when preserving current query parameters, and validate untrusted IDs before passing path parameters because unserializable path values throw.
-- **Query updates**: call `route.patchQuery(patch)` with only the changed keys; combine dependent resets in one call (such as `patchQuery({ search, minRating: 0 })`).
+- **Query updates**: call `route.patchQuery(patch)` with only the changed keys; combine dependent resets in one call (such as `patchQuery({ search, minRating: 0 })`). Don't pass `state` just to keep the current `history.state`; a patch without `state` copies it.
 - **Immutability**: copy objects or arrays returned by `params()` before mutating them because readers share references.
 - **Untyped or relative URLs**: use `appRouter.escapeHatch`.
 

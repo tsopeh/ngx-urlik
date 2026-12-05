@@ -37,6 +37,13 @@ describe('createQueryParamsFormGroup()', () => {
     const group = {} as FormGroup<QueryParamsFormControls<MemberQuery>>;
     expectTypeOf(bindQueryParamsToFormGroup(MEMBER, group)).toEqualTypeOf<QueryParamsBinding>();
   });
+
+  it('keeps route parameter types when wrapped with typeof createQueryParamsFormGroup', () => {
+    const createFilterFormGroup: typeof createQueryParamsFormGroup = (route, options) =>
+      createQueryParamsFormGroup(route, { replaceUrl: false, ...options });
+    const { form } = createFilterFormGroup(MEMBER, { debounce: { locale: 300 } });
+    expectTypeOf(form).toEqualTypeOf<FormGroup<QueryParamsFormControls<MemberQuery>>>();
+  });
 });
 
 describe('createQueryParamsSignalForm()', () => {

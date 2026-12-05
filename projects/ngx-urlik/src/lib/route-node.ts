@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import {
   computed,
   DestroyRef,
@@ -78,10 +79,24 @@ export function ɵqueryRouteSupport(route: object): ɵQueryRouteSupport | undefi
   return querySupportByNode.get(route);
 }
 
+// Angular writes these keys into every entry it adds, so a navigation's state leaves them out.
+const routerStateKeys = new Set(['navigationId', 'ɵrouterPageId', 'ɵrouterUrl']);
+
+/** Returns the history entry's state without Angular's keys, or `undefined` when none is left. */
+function appStateOf(location: Location): NavigateOptions['state'] {
+  const state = location.getState();
+  if (state === null || typeof state !== 'object' || Array.isArray(state)) {
+    return undefined;
+  }
+  const own = Object.entries(state).filter(([key]) => !routerStateKeys.has(key));
+  return own.length ? Object.fromEntries(own) : undefined;
+}
+
 export function createAppRouter(
   routeNames: Readonly<Record<string, string>>,
   namedRoutes: ReadonlyMap<string, CompiledRoute>,
   router: Router,
+  location: Location,
   destroyRef: DestroyRef,
   report: ReportParameterFailure,
 ): Record<string, unknown> {
@@ -265,6 +280,7 @@ export function createAppRouter(
     readonly tree: UrlTree;
     readonly url: string;
     readonly pushHistory: boolean;
+    readonly state: NavigateOptions['state'];
     readonly result: Promise<boolean>;
     carryBy: (next: Promise<boolean>) => void;
   }
@@ -312,10 +328,14 @@ export function createAppRouter(
       return Promise.resolve(true);
     }
     // The navigation carries the running patch, so it adds the history entry that patch asked for.
-    // Its other options are this patch's.
+    // Its other options are this patch's, except state.
     const carriesPush = activePending?.pushHistory ?? false;
+    // A query write doesn't leave the route, so a patch without state writes the current state
+    // again, such as a back link: the running patch's, or else the history entry's.
+    const state = options?.state ?? (activePending ? activePending.state : appStateOf(location));
     const extras: NavigateOptions = {
       ...options,
+      ...(state === undefined ? {} : { state }),
       ...(carriesPush ? { replaceUrl: false } : {}),
       // Angular skips a navigation to the current URL and resolves false, as for a decline. With
       // onSameUrlNavigation: 'reload' it still overtakes the running patch and resolves true.
@@ -327,6 +347,7 @@ export function createAppRouter(
       tree,
       url: target,
       pushHistory: !extras.replaceUrl,
+      state,
       result,
       carryBy: (next) => {
         carried = next;

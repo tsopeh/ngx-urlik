@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import {
   DestroyRef,
   EnvironmentProviders,
@@ -74,6 +75,7 @@ export function defineAppRouter<
             routeNames,
             namedRoutes,
             inject(Router),
+            inject(Location),
             inject(DestroyRef),
             report,
           ) as TypedAppRouter<E, R>,
