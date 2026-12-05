@@ -404,6 +404,10 @@ Two ways to build it in fall short:
   matching, and a URL still means what it says. But a hand-typed URL gets no remembered values, and
   a link built once in a class field keeps the values from when it was built.
 
+Form bindings have no option to show the fallback in a `null` field. The form's value would then
+differ from the URL, so the next write would put the saved value in the URL, and the key would no
+longer mean "not chosen". The README shows the page leaving that one control unbound instead.
+
 **Cost:** every app writes its own storage code. The same URL, like `/movies`, can show a different
 page size to different users, because the fallback isn't in the URL.
 

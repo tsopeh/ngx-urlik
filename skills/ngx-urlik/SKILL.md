@@ -51,6 +51,7 @@ Take this step only when an input edits a query parameter. Reference: README “
 - Gate invalid drafts (such as too-short searches) with field validators; bindings write a field only once its validators pass.
 - Reset dependent query parameters in `beforeWrite` (for example `(patch) => ('search' in patch ? { minRating: 0, ...patch } : patch)`). Write user input verbatim to the URL and trim strings where you build API requests.
 - Attach Reactive `writeOn: 'submit'` bindings to the root `<form [formGroup]>`. For a custom Signal Form, wire `submission: { action: () => this.binding.write() }` and type the binding as `QueryParamsBinding`.
+- For a remembered query parameter with a saved fallback, don't attach `[formField]` or `[formControl]` to that input: bind `[value]` to `computed(() => route.params().query.x ?? saved() ?? fallback)` and write user selections into the form. Reference: README “Show a remembered fallback”.
 - Pass `onWriteFailure` whenever the UI should react to guard-declined writes; without it, declines are silent.
 - Await `write()` when code must wait for a draft to commit to the URL (a Signal Form's `submitting()` resets as soon as the write starts).
 - Test debounced forms on Vitest's fake clock (`vi.useFakeTimers()`), advancing by the exact delay and simulating typing with `{ emitModelToViewChange: false }` (Reactive) or `form.field().controlValue` (Signal).

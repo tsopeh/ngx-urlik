@@ -536,6 +536,14 @@ prototype's simplifications stayed: `pathParam` entries are plain codecs, a map 
 placeholders, and the startup check walks the routes once. `cc631a2` (Nov 12) moved TasteTrack's
 page size to a fallback in the page, `query.pageSize ?? saved ?? 24`, with no default on the field.
 
+- **A remembered fallback in a bound form** (issue #5, Dec 4, `8e63b9b`). A field with no default is
+  `null` until the user picks a value, so a bound select showed its placeholder while the page used
+  the saved value. A binding option for a fallback that shows but isn't written was turned down: the
+  binding writes every field that differs from the URL, so the fallback would need a second idea of
+  "equal" for writes, `reset()`, and `beforeWrite`. The README shows TasteTrack's page-size pattern
+  instead: an unbound control shows the resolved value with `[value]` and writes the pick into the
+  form.
+
 **Where it stands:** persistence stays out of the library. If it comes back, start from `d5c9bf4`.
 
 ## Reading values on every page, and in guards

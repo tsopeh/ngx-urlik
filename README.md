@@ -478,6 +478,28 @@ createQueryParamsFormGroup(studioRoute, {
 
 Setting a key to `undefined` inside `beforeWrite` omits it from the write. Keys added by `beforeWrite` aren't drafts, so the binding syncs their fields from the URL after navigation. `beforeWrite` doesn't run for an edit that already matches the URL. If `beforeWrite` throws, the error goes to `ErrorHandler`, the URL doesn't change, and drafts remain.
 
+**Show a remembered fallback.** A [remembered query parameter](#read-on-any-page-globalparams) has no `defaultValue`, so it reads as `null` when absent from the URL. Binding a `<select>` directly with `[formField]` or `[formControl]` displays its empty placeholder while the page renders the saved fallback. Instead, don't attach `[formField]` or `[formControl]` to that `<select>`: bind `[value]` to a `computed()` fallback and write user selections into the form:
+
+```ts
+readonly filters = createQueryParamsSignalForm(this.#studioRoute);
+readonly view = computed(
+  () => this.#studioRoute.params().query.view ?? this.#saved.view() ?? 'grid',
+);
+
+setView(view: View) {
+  this.filters.model.update((query) => ({ ...query, view }));
+}
+```
+
+```html
+<select [value]="view()" (change)="setView($any($event.target).value)">
+  <option value="grid">Grid</option>
+  <option value="list">List</option>
+</select>
+```
+
+On `/studios/7` with no `view` key in the URL, the form's `view` value stays `null` while `view()` resolves to `#saved.view() ?? 'grid'`, so the `<select>` displays the fallback without writing it to the URL when other fields change. Picking another option writes `?view=...` through the form, and picking the option already displayed fires no `change` event. With Reactive Forms, keep the same `view` computed and write with `form.controls.view.setValue(view)`. Because `view()` reads the URL rather than the draft, under `writeOn: 'submit'` `view()` updates only after the submit writes the URL.
+
 **Handle declined or failed writes.** When a guard declines a write or navigation throws, the user's draft stays in the form and retries on the next write. Pass `onWriteFailure` to notify the user; without it, declines are silent and errors go to Angular's `ErrorHandler`. Selecting the already-active value doesn't write and is never a decline. A write cancelled by the form's own newer write isn't reported as a failure either.
 
 <details>
