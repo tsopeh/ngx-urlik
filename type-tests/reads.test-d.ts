@@ -1,5 +1,7 @@
 import type { Signal } from '@angular/core';
+import type { UrlTree } from '@angular/router';
 import {
+  type ActiveRoute,
   numberCodec,
   type ParamsOf,
   type PathParamsOf,
@@ -128,6 +130,29 @@ describe('globalParams()', () => {
     expectTypeOf(
       appRouter.globalParamsSnapshot({ path: { workspaceId: stringCodec() } }, snapshot).path,
     ).toEqualTypeOf<Readonly<{ workspaceId: string | null }>>();
+  });
+});
+
+describe('activeRoutes()', () => {
+  it('names each entry by its key in AppRouter.routes', () => {
+    expectTypeOf(appRouter.activeRoutes).toEqualTypeOf<
+      Signal<readonly ActiveRoute<'MEMBER' | 'TEAMS' | 'HOME'>[]>
+    >();
+  });
+
+  it("leaves values untyped, so typed reads go through the route's own signals", () => {
+    const [entry] = appRouter.activeRoutes();
+    expectTypeOf(entry.params.query).toEqualTypeOf<Readonly<Record<string, unknown>>>();
+    expectTypeOf(entry.urlWithDefaults).toEqualTypeOf<UrlTree>();
+    // @ts-expect-error an entry's route isn't typed, so it builds no links
+    entry.route.createUrlTree();
+  });
+
+  it('compares an entry with a route from AppRouter.routes', () => {
+    const [entry] = appRouter.activeRoutes();
+    // The check is the comparison itself: TypeScript rejects `===` between types that don't
+    // overlap, so this compiles only while an entry's route can be a route from AppRouter.routes.
+    expectTypeOf(entry.route === MEMBER).toEqualTypeOf<boolean>();
   });
 });
 

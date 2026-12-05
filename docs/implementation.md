@@ -44,7 +44,10 @@ left out, as a link writes them, and caches the current snapshot's canonical tex
 encode each current parameter at most once.
 
 `compiled-route.ts` walks a router state's snapshot tree once. Every signal that reads that state
-shares the result.
+shares the result. `activeRouteMap()` returns that walk as a map from each compiled route to its
+snapshot, root first. `ifActive()` looks up one route in it, and `activeRoutes()` lists the named
+routes in it, reading each one's `params()` untracked and caching each entry by its `params` object
+so unchanged routes reuse their `urlWithDefaults`.
 
 `route-params-runtime.ts` runs codecs and defaults and handles broken input.
 `route-diagnostics.ts` turns failures into `AppRouterDiagnostic` values.
@@ -64,10 +67,11 @@ switch, so `paramsSnapshot()` and `globalParamsSnapshot()` read the snapshot the
 
 ### Router signal states
 
-`routerSignal()` in `route-node.ts` provides `params`, `globalParams()`, and the route check inside
-`ifActive()`. Each signal stores a cached `computed()` and `source`, the `router.routerState` it
-last read. The router tracks `committedState` (the `router.routerState` at the last `NavigationEnd`)
-and returns an `uncommitted` sentinel from `computed()` while `router.routerState !== committedState`.
+`routerSignal()` in `route-node.ts` provides `params`, `globalParams()`, `activeRoutes`, and the
+route check inside `ifActive()`. Each signal stores a cached `computed()` and `source`, the
+`router.routerState` it last read. The router tracks `committedState` (the `router.routerState` at
+the last `NavigationEnd`) and returns an `uncommitted` sentinel from `computed()` while
+`router.routerState !== committedState`.
 Its equality function treats `uncommitted` as equal to the previous value and compares cached errors
 by message, so activation never bumps the signal version before `NavigationEnd` and inactive routes
 don't rerun downstream computeds on unrelated navigations or cancels. During Lagging reads,
@@ -307,6 +311,7 @@ Library test paths below are relative to `projects/ngx-urlik`.
 | Query writes               | `src/lib/query-updates.spec.ts`           |
 | Form bindings              | `src/lib/query-forms.spec.ts`             |
 | Global reads               | `src/lib/global-params.spec.ts`           |
+| Active routes              | `src/lib/active-routes.spec.ts`           |
 | Public types               | `type-tests/*.test-d.ts` at the repo root |
 | Type-check speed           | `type-tests/generate-large-app.mjs`       |
 

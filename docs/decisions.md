@@ -479,6 +479,44 @@ not on `escapeHatch`, because it's a library feature, not one of Angular's.
 placeholder name on unrelated routes reads as the same parameter. There's no write method. The
 README lists writing global parameters under [Not supported](../README.md#not-supported).
 
+## Expose active named routes as one untyped array signal
+
+Analytics, breadcrumbs, and logging run across every URL, so they can't import one route and check
+it. A loop over `AppRouter.routes` filtering for routes whose `ifActive()` returns non-null finds
+the active routes, but it orders parents before children only when `RouteNames` lists them in that
+order, and it must cast each route to a generic shape. `appRouter.activeRoutes` is a
+`Signal<readonly ActiveRoute[]>` backed by the same `activeRouteMap()` that `ifActive()` reads: one
+entry per active route with a `routeName` in Angular's primary outlet, ordered parent to child.
+
+Each `ActiveRoute` entry holds `{ name, route, params, urlWithDefaults }`. Its `params` are typed as
+`Record<string, unknown>` rather than a union of every route's parameters: a union of every route
+slows TypeScript on large route trees, and TypeScript can't call methods on a union of routes
+without narrowing first. Typed reads stay on `appRouter.routes.NAME`. Because `entry.route` is the
+route at `appRouter.routes[name]` and `entry.params` is the object `route.params()` returns,
+`activeRoutes` adds no second kind of route object to keep in step (unlike the single-signal design
+in [Ask each route whether it's showing](#ask-each-route-whether-its-showing-and-read-through-the-answer)).
+
+Each entry also includes `urlWithDefaults`, an Angular `UrlTree` built from `entry.params` like
+`createUrlTree()`, except that query parameters equal to their `defaultValue` are written into the
+tree instead of omitted. Analytics wants every active default recorded while users want short URLs.
+A `UrlTree` covers both forms callers need: `${urlWithDefaults}` returns the serialized URL, and
+`urlWithDefaults.queryParams` maps each declared query parameter to its text. Building the tree from
+`entry.params` instead of copying the address bar writes keys in declaration order and omits extra
+keys like `utm_source`. Putting `urlWithDefaults` on `ActiveRoute` keeps `RouteNode` lean for code
+that runs in one place. We rejected `fullUrl` (which implies an origin) and `expandedUrl` (which
+implies unshortening a link) because `urlWithDefaults` names what the URL adds.
+
+`appRouter.activeRoutes()` returns the same array until an active named route or one of its
+`params()` values changes, and reuses unchanged parent entries, so an `effect()` runs once per
+change. `ifActive()` keeps its own per-route signal because reading the array would rerun every
+link's check whenever any parameter changed.
+
+**Cost:** two APIs check what is active: `route.ifActive()` and searching
+`appRouter.activeRoutes()`. Entry `params` are untyped. Unnamed routes aren't listed, so
+`activeRoutes()` returns `[]` on URLs that match only unnamed routes. A query parameter whose codec
+fails reports `PARAM_SERIALIZE_FAILED` whenever that route's `params()` changes. There is no
+snapshot version for guards and resolvers.
+
 ## Read snapshots through the router, and name them snapshots
 
 Guards and resolvers run before Angular commits, so they read the snapshot Angular passes in.

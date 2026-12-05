@@ -19,6 +19,7 @@ export type {
   AppRouterDiagnostics,
 } from './route-diagnostics';
 export type {
+  ActiveRoute,
   TypedAppRouter,
   PathParamsOf,
   QueryParamsOf,

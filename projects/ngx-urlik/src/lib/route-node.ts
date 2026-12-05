@@ -4,6 +4,7 @@ import {
   DestroyRef,
   Signal,
   signal,
+  untracked,
   ValueEqualityFn,
   WritableSignal,
 } from '@angular/core';
@@ -22,8 +23,10 @@ import {
 } from '@angular/router';
 import {
   activePathParams,
+  activeRouteMap,
   type CompiledParam,
   type CompiledPathParam,
+  type CompiledQueryParam,
   type CompiledRoute,
   compileQueryParam,
   findActiveRoute,
@@ -35,7 +38,7 @@ import { ReportParameterFailure } from './route-diagnostics';
 import {
   createParameterReader,
   createParameterSerializer,
-  type EncodedPathText,
+  type EncodedCodecText,
   type EncodedQueryText,
   type RuntimeState,
   sameState,
@@ -51,6 +54,13 @@ export type RouteParams<P, Q> = Readonly<{
   query: Readonly<Simplify<Q>>;
 }>;
 export type NavigateOptions = Omit<NavigationBehaviorOptions, 'browserUrl'>;
+
+interface ActiveRouteEntry {
+  readonly name: string;
+  readonly route: Record<PropertyKey, unknown>;
+  readonly params: RuntimeState;
+  readonly urlWithDefaults: UrlTree;
+}
 
 type LinkValues = { path?: AnyRecord; query?: AnyRecord; fragment?: string | null };
 type MatchValues = { path?: AnyRecord; query?: AnyRecord };
@@ -101,7 +111,7 @@ export function createAppRouter(
   report: ReportParameterFailure,
 ): Record<string, unknown> {
   const { readState, readQueryState, readGlobalPath } = createParameterReader(report);
-  const { serializePath, serializeQuery, queryText, sameQueryValue, pathText } =
+  const { serializePath, serializeQuery, queryText, sameQueryValue, codecText } =
     createParameterSerializer(report);
 
   const navigation = signal(0);
@@ -221,7 +231,17 @@ export function createAppRouter(
     return Object.assign(current, cached) as Signal<T>;
   };
 
-  const createUrlTree = (info: CompiledRoute, values: LinkValues = {}): UrlTree => {
+  // A link writes a value equal to its default as no key. `urlWithDefaults` writes its text.
+  const queryTextWithDefault = (param: CompiledQueryParam, value: unknown): string | null => {
+    const encoded = value === null ? null : codecText(param, value);
+    return encoded?.ok ? encoded.text : null;
+  };
+
+  const createUrlTree = (
+    info: CompiledRoute,
+    values: LinkValues = {},
+    writeQuery: (param: CompiledQueryParam, value: unknown) => string | null = serializeQuery,
+  ): UrlTree => {
     const { path = {}, query = {}, fragment } = values;
     const segments = info.fullSegments.map(
       (segment) =>
@@ -238,7 +258,7 @@ export function createAppRouter(
       if (query[param.name] === undefined) {
         continue;
       }
-      const output = serializeQuery(param, query[param.name]);
+      const output = writeQuery(param, query[param.name]);
       if (output !== null) {
         queryParams[param.name] = output;
       }
@@ -368,11 +388,11 @@ export function createAppRouter(
   // ifActive(values) checks (such as inside a list) encode the current values at most once.
   const canonicalTexts = new WeakMap<
     RuntimeState,
-    Map<CompiledParam, EncodedPathText | EncodedQueryText>
+    Map<CompiledParam, EncodedCodecText | EncodedQueryText>
   >();
   const currentTextOf = <
     Param extends CompiledParam,
-    Encoded extends EncodedPathText | EncodedQueryText,
+    Encoded extends EncodedCodecText | EncodedQueryText,
   >(
     state: RuntimeState,
     param: Param,
@@ -398,7 +418,7 @@ export function createAppRouter(
   // whose codec fails too.
   const fieldsMatch = <
     Param extends CompiledParam,
-    Encoded extends EncodedPathText | EncodedQueryText,
+    Encoded extends EncodedCodecText | EncodedQueryText,
   >(
     state: RuntimeState,
     params: readonly Param[],
@@ -419,7 +439,7 @@ export function createAppRouter(
       return currentText.ok && passedText.text === currentText.text;
     });
   const matchesValues = (info: CompiledRoute, values: MatchValues, current: RuntimeState) =>
-    fieldsMatch(current, info.pathParams, values.path ?? {}, current.path, pathText) &&
+    fieldsMatch(current, info.pathParams, values.path ?? {}, current.path, codecText) &&
     fieldsMatch(current, info.queryParams, values.query ?? {}, current.query, queryText);
 
   const createNode = (info: CompiledRoute) => {
@@ -468,9 +488,46 @@ export function createAppRouter(
   // AppRouter.routes uses enum member names, so `Movie = 'movie'` becomes routes.Movie.
   const nodes = new Map([...namedRoutes].map(([routeName, info]) => [routeName, createNode(info)]));
   const routes: Record<string, unknown> = Object.create(null);
+  const memberNames = new Map<string, string>();
   for (const [member, routeName] of Object.entries(routeNames)) {
     routes[member] = nodes.get(routeName);
+    if (!memberNames.has(routeName)) {
+      memberNames.set(routeName, member);
+    }
   }
+
+  // Caches each route's entry by its params() object, so unchanged routes reuse their entry and
+  // urlWithDefaults without re-encoding or reporting a broken codec again on unrelated navigations.
+  const activeEntries = new WeakMap<RuntimeState, ActiveRouteEntry>();
+  // Each value is the route's own params() result, so an entry and routes.NAME.params() return the
+  // same object, and the signal returns its previous array while no route or value in it changes.
+  const sameEntries = (a: readonly ActiveRouteEntry[], b: readonly ActiveRouteEntry[]) =>
+    a.length === b.length && a.every((entry, index) => entry === b[index]);
+  const activeRoutes = routerSignal((): readonly ActiveRouteEntry[] => {
+    const entries: ActiveRouteEntry[] = [];
+    for (const info of activeRouteMap(router.routerState.snapshot.root).keys()) {
+      const route = info.routeName === undefined ? undefined : nodes.get(info.routeName);
+      const name = info.routeName === undefined ? undefined : memberNames.get(info.routeName);
+      if (route === undefined || name === undefined) {
+        continue;
+      }
+      // activeRoutes already tracks navigation() and retry(), so reading params() untracked avoids
+      // attaching route.params subscriptions to a caller's computed during lagging reads.
+      const params = untracked(() => (route['params'] as Signal<RuntimeState>)());
+      let entry = activeEntries.get(params);
+      if (!entry) {
+        entry = {
+          name,
+          route,
+          params,
+          urlWithDefaults: createUrlTree(info, params, queryTextWithDefault),
+        };
+        activeEntries.set(params, entry);
+      }
+      entries.push(entry);
+    }
+    return entries;
+  }, sameEntries);
 
   const infoOf = (node: object): CompiledRoute | undefined => {
     const info = (node as Record<PropertyKey, unknown>)[routeNodeInfo] as CompiledRoute | undefined;
@@ -495,6 +552,7 @@ export function createAppRouter(
 
   return {
     routes,
+    activeRoutes,
     escapeHatch: createRouterEscapeHatch(router),
     globalParams: (definitions: GlobalDefinitions): Signal<RuntimeState> => {
       const read = compileGlobal(definitions, 'globalParams');

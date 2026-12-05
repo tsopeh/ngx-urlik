@@ -386,11 +386,13 @@ export function getPrimaryActiveChain(
   return chain;
 }
 
-/** The snapshot where `target` is active, or `null` if it isn't. */
-export function findActiveRoute(
+/**
+ * Each compiled route on the primary chain and the snapshot where it first appears, from the root
+ * down. `ifActive()`, `params()`, and `activeRoutes()` all read this one map.
+ */
+export function activeRouteMap(
   root: ActivatedRouteSnapshot,
-  target: CompiledRoute,
-): ActivatedRouteSnapshot | null {
+): ReadonlyMap<CompiledRoute, ActivatedRouteSnapshot> {
   let active = activeRoutes.get(root);
   if (!active) {
     const routes = new Map<CompiledRoute, ActivatedRouteSnapshot>();
@@ -404,7 +406,15 @@ export function findActiveRoute(
     active = routes;
     activeRoutes.set(root, active);
   }
-  return active.get(target) ?? null;
+  return active;
+}
+
+/** The snapshot where `target` is active, or `null` if it isn't. */
+export function findActiveRoute(
+  root: ActivatedRouteSnapshot,
+  target: CompiledRoute,
+): ActivatedRouteSnapshot | null {
+  return activeRouteMap(root).get(target) ?? null;
 }
 
 /** The compiled route an Angular snapshot came from, if ngx-urlik compiled it. */

@@ -41,6 +41,7 @@ gives the path to it. Commit hashes point to the code for each step.
 | Nov 27, 2026    | Version 2.2.0: `patchQuery()` writes only its keys. Fields take the URL's value     |
 | Nov 28, 2026    | Version 2.3.0 ships the rewritten README, tighter agent skill, and new inspector    |
 | Dec 4, 2026     | Issue #5: query writes copy the history entry's `history.state`                     |
+| Dec 4, 2026     | Issue #5: `activeRoutes` lists the named routes that are showing                    |
 
 The package version is `2.3.0`. In conversation we call the design after Nov 13 "API version 3".
 The maintainer chose `1.0.0` for the first publish on Nov 15. Version `2.0.0` follows on Nov 19,
@@ -555,8 +556,21 @@ page size to a fallback in the page, `query.pageSize ?? saved ?? 24`, with no de
   the router switches pages, so they see the old page's values. The reply shows passing the value
   from `globalParamsSnapshot()` through `HttpContext`.
 
+- **`activeRoutes`** (issue #5, Dec 4, `c1f6897`). The issue asked for each query parameter's URL
+  text with defaults, for analytics. A `route.queryText()` signal, a `route.serializeQuery(values)`
+  method, a `defaults: 'include'` option on links, and an `appRouter.urlWithDefaults` signal were
+  each considered. The maintainer asked for one design that also covers `ifActive()` and
+  `globalParams()`. All three read Angular's primary chain of active routes, and code that can't
+  name a route had no read of it. TasteTrack's inspector looped over `AppRouter.routes` in enum
+  order to find the deepest route. `activeRoutes()` lists the named routes with their `params()`
+  objects, and the inspector uses it. Each entry first had `queryText`, a map of query text with
+  defaults. Building a full URL from it took `parseUrl()`, `Object.assign()`, and `serializeUrl()`,
+  which the maintainer found ugly, so `urlWithDefaults`, a `UrlTree`, replaced it. "Full URL" and
+  "expanded URL" were considered as names and rejected, because they usually mean a URL with its
+  origin and an opened short link.
+
 **Where it stands:** decided, apart from the name `paramsSnapshot`, which the maintainer isn't sure
-about.
+about. `activeRoutes` entries wrap the route, so no route gains a member.
 
 ## Pages on several routes
 

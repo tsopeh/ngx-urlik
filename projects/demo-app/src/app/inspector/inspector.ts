@@ -1,15 +1,8 @@
 import { Location } from '@angular/common';
-import {
-  Component,
-  computed,
-  effect,
-  inject,
-  linkedSignal,
-  type Signal,
-  signal,
-} from '@angular/core';
+import { Component, computed, effect, inject, linkedSignal, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd } from '@angular/router';
+import type { ActiveRoute } from 'ngx-urlik';
 import { filter, map } from 'rxjs';
 import { AppRouter } from '../app-router';
 import { describe, EventLog } from './event-log';
@@ -17,12 +10,6 @@ import { InspectorEventsPanel } from './events-panel';
 import { ReplayAnimation } from './replay-animation';
 import { createInspectorUseCases, type InspectorUseCase } from './use-cases';
 import { InspectorUseCasesPanel } from './use-cases-panel';
-
-/** The part of a typed route the inspector reads. Every route in `AppRouter.routes` has it. */
-interface InspectedRoute {
-  ifActive(): unknown;
-  readonly params: Signal<{ readonly path: object; readonly query: object }>;
-}
 
 interface ParamRow {
   readonly name: string;
@@ -481,28 +468,17 @@ export class Inspector {
   );
   protected readonly externalUrl = computed(() => this.location.prepareExternalUrl(this.url()));
 
-  // The keys of AppRouter.routes follow the RouteNames enum, which lists each parent before its
-  // children. So the active routes come out parent first, and the last one is the deepest.
-  private readonly routes: readonly [string, InspectedRoute][] = Object.entries(
-    this.appRouter.routes,
-  );
-  private readonly active = computed(() =>
-    this.routes.filter(([, route]) => route.ifActive() !== null),
-  );
   // The template tracks these by position. Going from one page to another often changes every
   // name, and tracking by name would then re-create each item, which NG0956 warns about.
-  protected readonly activeNames = computed(() => this.active().map(([name]) => name));
-  private readonly deepest = computed(() => this.active().at(-1));
-  protected readonly deepestName = computed(() => this.deepest()?.[0]);
+  protected readonly activeNames = computed(() =>
+    this.appRouter.activeRoutes().map((entry) => entry.name),
+  );
+  // activeRoutes() lists parents first, so the last entry is the deepest route.
+  private readonly deepest = computed(() => this.appRouter.activeRoutes().at(-1));
+  protected readonly deepestName = computed(() => this.deepest()?.name);
 
-  protected readonly rows = linkedSignal<
-    { name: string; params: { path: object; query: object } } | undefined,
-    readonly ParamRow[]
-  >({
-    source: () => {
-      const deepest = this.deepest();
-      return deepest && { name: deepest[0], params: deepest[1].params() };
-    },
+  protected readonly rows = linkedSignal<ActiveRoute | undefined, readonly ParamRow[]>({
+    source: () => this.deepest(),
     computation: (current, previous) => {
       if (!current) {
         return [];
@@ -520,7 +496,7 @@ export class Inspector {
               : value === null
                 ? 'not in the URL, no default'
                 : 'the default, left out of the URL',
-        changed: before !== undefined && (before[group] as Record<string, unknown>)[name] !== value,
+        changed: before !== undefined && before[group][name] !== value,
       });
       return [
         ...Object.entries(current.params.path).map(([name, value]) => row('path', name, value)),

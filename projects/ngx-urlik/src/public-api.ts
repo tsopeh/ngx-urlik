@@ -9,6 +9,7 @@ export {
 } from './lib/params';
 export {
   defineAppRouter,
+  type ActiveRoute,
   type AppRouterDiagnostic,
   type AppRouterDiagnosticCode,
   type AppRouterDiagnostics,

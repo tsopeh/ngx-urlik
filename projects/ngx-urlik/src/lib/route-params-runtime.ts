@@ -132,7 +132,7 @@ type DiagnosticMode = 'report' | 'silent';
 export type EncodedQueryText =
   Readonly<{ ok: true; text: string | null }> | Readonly<{ ok: false }>;
 
-export type EncodedPathText = Readonly<{ ok: true; text: string }> | Readonly<{ ok: false }>;
+export type EncodedCodecText = Readonly<{ ok: true; text: string }> | Readonly<{ ok: false }>;
 
 type SerializeOutcome =
   Readonly<{ ok: true; text: string }> | Readonly<{ ok: false; detail: string; cause?: unknown }>;
@@ -169,7 +169,7 @@ export function createParameterSerializer(report: ReportParameterFailure) {
     param: CompiledParam,
     value: unknown,
     diagnostics: DiagnosticMode = 'report',
-  ): EncodedPathText => {
+  ): EncodedCodecText => {
     const outcome = trySerialize(param, value);
     if (!outcome.ok) {
       if (diagnostics === 'report') {
@@ -281,7 +281,10 @@ export function createParameterSerializer(report: ReportParameterFailure) {
     serializeQuery,
     queryText,
     sameQueryValue,
-    /** Encodes a path parameter to its URL text, or `{ ok: false }` when its codec fails. */
-    pathText: (param: CompiledParam, value: unknown): EncodedPathText => encode(param, value),
+    /**
+     * Encodes a value to its URL text with the codec alone, so a query value equal to its default
+     * gets its text too. Returns `{ ok: false }` when the codec fails.
+     */
+    codecText: (param: CompiledParam, value: unknown): EncodedCodecText => encode(param, value),
   };
 }

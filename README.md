@@ -313,6 +313,51 @@ Omit `defaultValue` on remembered query parameters so the URL distinguishes an e
 
 Annotate `redirectTo` with `: UrlTree` so TypeScript can break the circular reference back to `AppRouter`.
 
+### Read all active named routes (`activeRoutes`)
+
+`appRouter.activeRoutes` is a `Signal<readonly ActiveRoute[]>` on `AppRouter`. Calling `appRouter.activeRoutes()` returns an array with one `ActiveRoute` object for each route with a `routeName` active in Angular's primary outlet, ordered from parent to child, so `at(-1)` is the deepest active named route.
+
+```ts
+// On /studios/7?minRating=4&utm_source=newsletter
+// where STUDIO declares search (default '') and minRating (default 0):
+appRouter.activeRoutes();
+// [
+//   {
+//     name: 'STUDIO',
+//     route: appRouter.routes.STUDIO,
+//     params: { path: { studioId: 7 }, query: { search: '', minRating: 4 } },
+//     urlWithDefaults: UrlTree, // `${urlWithDefaults}` is '/studios/7?search=&minRating=4'
+//   },
+// ]
+```
+
+Each `ActiveRoute` object has four properties:
+
+- `name`: the route's key in `AppRouter.routes`, such as `'STUDIO'`.
+- `route`: the route object at `AppRouter.routes[name]`.
+- `params`: the `{ path, query }` object `route.params()` returns, including parameters from parent routes. Its values are typed as `Record<string, unknown>`, so code that knows its route reads `route.ifActive()` and `route.params()` for full types.
+- `urlWithDefaults`: an Angular `UrlTree` built from `params` like `createUrlTree()`, except that query parameters equal to their `defaultValue` are written into the tree instead of omitted. `${urlWithDefaults}` produces `'/studios/7?search=&minRating=4'` through Angular's default `UrlTree.toString()`, and `urlWithDefaults.queryParams` is `{ search: '', minRating: '4' }`.
+
+Use `appRouter.activeRoutes()` in cross-cutting code that doesn't know which route is active, such as analytics, breadcrumbs, or logging:
+
+```ts
+effect(() => {
+  const deepestRoute = appRouter.activeRoutes().at(-1);
+  if (deepestRoute) {
+    analytics.track(deepestRoute.name, `${deepestRoute.urlWithDefaults}`);
+    // 'STUDIO', '/studios/7?search=&minRating=4'
+  }
+});
+```
+
+How `appRouter.activeRoutes()` behaves:
+
+- **Declared values only.** `urlWithDefaults` writes the path segments and declared query parameters of the route and its parents in declaration order, so identical values always serialize to the same string regardless of address-bar order. It omits undeclared keys like `utm_source`, the fragment, `null` query parameters, and values whose codec fails (which report `PARAM_SERIALIZE_FAILED`).
+- **Custom `UrlSerializer`.** `${urlWithDefaults}` calls `UrlTree.toString()`. If your app provides a custom `UrlSerializer`, serialize the tree with `appRouter.escapeHatch.serializeUrl(deepestRoute.urlWithDefaults)` instead.
+- **Named routes only.** Unnamed routes don't appear in the array, so `appRouter.activeRoutes()` returns `[]` when the URL matches no named route. Read parameters on unnamed routes with `appRouter.globalParams()`.
+- **Reference stability and timing.** `appRouter.activeRoutes()` returns the same array until an active named route or one of its `params()` values changes, and unchanged parent entries reuse their previous `ActiveRoute` objects, so an `effect()` runs once per change. Reading `appRouter.activeRoutes()` in a `NavigationEnd` listener or a newly activated component's constructor already returns the new URL's entries.
+- **No snapshot variant.** Guards and resolvers know their route and read it with `appRouter.paramsSnapshot()`, or read any route with `appRouter.globalParamsSnapshot()`.
+
 ## Navigate and update query parameters
 
 ### Build links and navigate (`createUrlTree` and `navigate`)
@@ -553,7 +598,7 @@ type Routes = RoutesOf<typeof AppRouter>;
 type StudioQuery = QueryParamsOf<Routes['STUDIO']>; // { search: string; minRating: number }
 ```
 
-`ngx-urlik` also exports `RouteNode`, `TypedAppRouter`, `RouteDefinition`, `RouteDefinitions`, `UrlParamCodec`, `AppRouterDiagnostic`, `AppRouterDiagnosticCode`, and `AppRouterDiagnostics`. `ngx-urlik/forms` exports `QueryParamsBinding`, `QueryParamsFormControls`, `QueryWriteFailure`, and the binding option types.
+`ngx-urlik` also exports `ActiveRoute`, `RouteNode`, `TypedAppRouter`, `RouteDefinition`, `RouteDefinitions`, `UrlParamCodec`, `AppRouterDiagnostic`, `AppRouterDiagnosticCode`, and `AppRouterDiagnostics`. `ngx-urlik/forms` exports `QueryParamsBinding`, `QueryParamsFormControls`, `QueryWriteFailure`, and the binding option types.
 
 ### Not supported
 
@@ -589,18 +634,18 @@ mkdir -p .claude/skills && ln -s ../../node_modules/ngx-urlik/skills/ngx-urlik .
 
 The [demo app](https://github.com/tsopeh/ngx-urlik/tree/master/projects/demo-app) is a movie and TV journal built with `ngx-urlik` ([live demo](https://tsopeh.github.io/ngx-urlik)). Change the movie genres, sort order, and page size, then reload: every filter survives because the URL owns it. Open _Brambleworth Manor_, season 2, episode 1: the URL reads `/tv/brambleworth-manor/s/2/e/1` while the app receives `tv_brambleworth-manor` through a custom codec.
 
-| Page                      | Demonstrates                                                                                         |
-| ------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Movie & TV browsing       | Inherited parent query parameters, genre `listCodec`, sorting, pagination                            |
-| Show → season → episode   | Inherited path parameters, custom codecs                                                             |
-| Detail pages              | Shared component across routes (`ifActive`), section fragments                                       |
-| Library                   | Signal Forms validation, guard-declined writes, `onWriteFailure`                                     |
-| Viewing history           | Reactive Forms with debounced, validated search                                                      |
-| People & studios          | `writeOn: 'submit'` search form                                                                      |
-| Person page               | Direct `patchQuery()` updates from buttons without a form                                            |
-| Sidebar                   | `ifActive()` with query parameter matching                                                           |
-| Tab titles                | `paramsSnapshot()` in title resolvers                                                                |
-| Settings & demo inspector | Simulated latency, guard toggles, one-click use cases, `escapeHatch.events`, `diagnostics: { warn }` |
+| Page                      | Demonstrates                                                                                                         |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Movie & TV browsing       | Inherited parent query parameters, genre `listCodec`, sorting, pagination                                            |
+| Show → season → episode   | Inherited path parameters, custom codecs                                                                             |
+| Detail pages              | Shared component across routes (`ifActive`), section fragments                                                       |
+| Library                   | Signal Forms validation, guard-declined writes, `onWriteFailure`                                                     |
+| Viewing history           | Reactive Forms with debounced, validated search                                                                      |
+| People & studios          | `writeOn: 'submit'` search form                                                                                      |
+| Person page               | Direct `patchQuery()` updates from buttons without a form                                                            |
+| Sidebar                   | `ifActive()` with query parameter matching                                                                           |
+| Tab titles                | `paramsSnapshot()` in title resolvers                                                                                |
+| Settings & demo inspector | Simulated latency, guard toggles, one-click use cases, `activeRoutes`, `escapeHatch.events`, `diagnostics: { warn }` |
 
 ## Develop
 
