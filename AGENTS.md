@@ -10,8 +10,9 @@ completion checks, and points to `README.md` sections for behavior facts. A rule
 belong in `README.md` alone.
 
 `docs/` contains contributor notes: read [`docs/decisions.md`](docs/decisions.md) before revisiting
-design trade-offs, and [`docs/implementation.md`](docs/implementation.md) before changing router
-internals or state machines.
+design trade-offs, [`docs/implementation.md`](docs/implementation.md) before changing router
+internals or state machines, and [`docs/releasing.md`](docs/releasing.md) before preparing a
+release.
 
 Docs, comments, and error messages describe the library as it works now, in the present tense, so
 every sentence stands on its own without prior design context. Record historical changes (“before”,
