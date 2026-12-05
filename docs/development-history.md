@@ -42,8 +42,9 @@ gives the path to it. Commit hashes point to the code for each step.
 | Nov 28, 2026    | Version 2.3.0 ships the rewritten README, tighter agent skill, and new inspector    |
 | Dec 4, 2026     | Issue #5: query writes copy the history entry's `history.state`                     |
 | Dec 4, 2026     | Issue #5: `activeRoutes` lists the named routes that are showing                    |
+| Dec 5, 2026     | Version 2.4.0 ships `activeRoutes` and query writes that keep `history.state`       |
 
-The package version is `2.3.0`. In conversation we call the design after Nov 13 "API version 3".
+The package version is `2.4.0`. In conversation we call the design after Nov 13 "API version 3".
 The maintainer chose `1.0.0` for the first publish on Nov 15. Version `2.0.0` follows on Nov 19,
 because the branch `feat/submit-writes-and-ifactive-values` broke the public API:
 `createQueryParamsFormGroup()` returns `{ form, write }`, `ifActive` is a function instead of a
@@ -51,7 +52,9 @@ because the branch `feat/submit-writes-and-ifactive-values` broke the public API
 becomes `writeOn`. Version `2.2.0` follows on Nov 27 with the same public API: `patchQuery()`
 writes only the keys it's given, and a bound field takes the URL's value after a successful write.
 Version `2.3.0` follows on Nov 28 with no library runtime changes, shipping the rewritten README and
-tightened agent skill alongside the redesigned TasteTrack inspector.
+tightened agent skill alongside the redesigned TasteTrack inspector. Version `2.4.0` follows on
+Dec 5 with `appRouter.activeRoutes`, and `patchQuery()` copies the history entry's `history.state`
+when it passes no `state`.
 
 ## Step by step
 
@@ -331,14 +334,14 @@ navigation problems. The queue cost more to explain than it gained.
   the older one. The form binding now sets back fields its running write set and the new one leaves
   out. It used to send an empty patch. Clicks, `navigate()`, and Back still win over patches.
 
-- **Query writes copy `history.state`** (Dec 4, issue #5, `1235b1e`). A migrated app passed
+- **Query writes copy `history.state`** (Dec 4, issue #5, `23bef4b`). A migrated app passed
   `{ state: { backUrl } }` to a page, and the first form write on that page removed it, because
   Angular writes an entry's state only from the navigation's `state` option. The issue asked for a
   `state` option on form bindings. The maintainer chose to fix it in `patchQuery()`, so every query
   write copies the current history entry's state unless it passes its own, on pushes as well as
   replaces. Vue Router copies state on replace only. A binding option would have left direct
-  `patchQuery()` calls removing the state. The first version copied the state of Angular's last
-  navigation. A review found that it missed state the app wrote into the entry, so `de12725` reads
+  `patchQuery()` calls removing the state. A first draft copied the state of Angular's last
+  navigation. A review found that it missed state the app wrote into the entry, so the patch reads
   the entry with `Location.getState()`.
 - **An app-wide default for form `replaceUrl`** (issue #5, declined Dec 4). The issue asked for one
   setting that makes every form binding add history entries. Each binding passes its own
@@ -536,7 +539,7 @@ prototype's simplifications stayed: `pathParam` entries are plain codecs, a map 
 placeholders, and the startup check walks the routes once. `cc631a2` (Nov 12) moved TasteTrack's
 page size to a fallback in the page, `query.pageSize ?? saved ?? 24`, with no default on the field.
 
-- **A remembered fallback in a bound form** (issue #5, Dec 4, `8e63b9b`). A field with no default is
+- **A remembered fallback in a bound form** (issue #5, Dec 4, `9853267`). A field with no default is
   `null` until the user picks a value, so a bound select showed its placeholder while the page used
   the saved value. A binding option for a fallback that shows but isn't written was turned down: the
   binding writes every field that differs from the URL, so the fallback would need a second idea of
@@ -564,7 +567,7 @@ page size to a fallback in the page, `query.pageSize ?? saved ?? 24`, with no de
   the router switches pages, so they see the old page's values. The reply shows passing the value
   from `globalParamsSnapshot()` through `HttpContext`.
 
-- **`activeRoutes`** (issue #5, Dec 4, `c1f6897`). The issue asked for each query parameter's URL
+- **`activeRoutes`** (issue #5, Dec 4, `1709e2a`). The issue asked for each query parameter's URL
   text with defaults, for analytics. A `route.queryText()` signal, a `route.serializeQuery(values)`
   method, a `defaults: 'include'` option on links, and an `appRouter.urlWithDefaults` signal were
   each considered. The maintainer asked for one design that also covers `ifActive()` and
